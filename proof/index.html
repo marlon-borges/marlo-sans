@@ -70,12 +70,12 @@
 <script>
   const FEATURES = { ss02: "I sem serifas", ss03: "a sem perninha", ss04: "l perna reta", zero: "0 cortado", ss01: "3 6 9" };
   const dir = location.search.includes("rapido") ? "../build/" : "../fonts/variable/";
-  // Geist e Inter ficam fora do repositório: sem elas, a comparação usa a fonte do sistema
+  // Aspekta, Geist e Inter ficam fora do repositório: sem elas, a comparação usa a fonte do sistema
   const face = (name, url, style = "normal") => new FontFace(name, `url("${url}?${Date.now()}")`, { weight: "300 800", style })
     .load().then(f => document.fonts.add(f)).catch(() => name === "Marlo" ? alert("Não carregou: " + url) : console.warn(url));
   face("Marlo", dir + "MarloSans[wght].ttf");
   face("Marlo", dir + "MarloSans-Italic[wght].ttf", "italic");
-  const OTHERS = { Geist: "compare/Geist.woff2", Inter: "compare/Inter.woff2", Asta: "../sources/reference/AstaSans[wght].ttf" };
+  const OTHERS = { Aspekta: "compare/Aspekta.woff2", Geist: "compare/Geist.woff2", Inter: "compare/Inter.woff2", Asta: "../sources/reference/AstaSans[wght].ttf" };
   for (const [name, url] of Object.entries(OTHERS)) face(name, url);
 
   const $ = id => document.getElementById(id);

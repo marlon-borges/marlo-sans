@@ -570,6 +570,7 @@ def load(quick, angle=0):
         add_plain_i(font)
         thicken_superiors(font, light, heavy)
         lower_punctuation(font)
+        font["one"].width -= 78  # a Asta deixa um vão à direita do 1; o tabular (one.tnum) não muda
         add_symbols(font)
         add_alternates(font)
         font.features.text = features(font.features.text)
