@@ -56,6 +56,8 @@ def check_upright(path, font, cmap):
 
 
 def check_features(path, font):
+    x_height = max(p[1] for p in points(font.getGlyphSet(location={"wght": 400}), "x")) / font["head"].unitsPerEm
+    assert abs(x_height - 0.53) < 0.002, (path, x_height, "altura do x diferente da Geist")
     for tag, letters in ALTERNATES.items():
         for c in letters:
             off, on = shape(path, c), shape(path, c, **{tag: True})
@@ -97,6 +99,7 @@ def main(upright, italic):
         cmap, gs = font.getBestCmap(), font.getGlyphSet()
         assert "fvar" not in font and not [c for c in PT if ord(c) not in cmap], p
         assert bool(font["OS/2"].fsSelection & 1) == slanted == bool(font["head"].macStyle & 2), p
+        assert font["head"].unitsPerEm == fonts[slanted][1]["head"].unitsPerEm, p
         for c in "aHIç가":
             assert abs(gs[cmap[ord(c)]].width - ref[cmap[ord(c)]].width) <= 1, (p, c)
         assert shape(p, "Í", ss02=True) == ["Iacute.ss02"], p

@@ -29,6 +29,7 @@ SRC = ROOT / "sources"
 MASTERS = SRC / "masters"
 WEIGHTS = {"Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 800}
 ITALIC = 9  # graus
+EM = 953  # a Asta usa 1000; com menos unidades por em tudo cresce 5% por igual e o x fica do tamanho do da Geist
 MEDIUM = 470  # escala interna: 470 é o antigo wght 540 (o Medium original era 450)
 
 ACCENTS = {"grave": "gravecomb", "acute": "acutecomb", "circumflex": "circumflexcomb",
@@ -641,6 +642,7 @@ def build(quick, italic):
     font = compileVariableTTF(load(quick, ITALIC if italic else 0), removeOverlaps=False)
     rename(font)
     link_styles(font, italic)
+    font["head"].unitsPerEm = EM
     out = ROOT / ("build" if quick else "fonts/variable") / f"MarloSans{'-Italic' if italic else ''}[wght].ttf"
     out.parent.mkdir(parents=True, exist_ok=True)
     font.save(out)

@@ -53,6 +53,7 @@ body { font-family: "Marlo Sans", system-ui, sans-serif; }
 - Medium com a espessura que a Asta tem no peso 540
 - Til e crase combinantes redesenhados; expoentes e `°` um pouco mais cheios
 - `: ; … • ·` e aspas alinhados às letras latinas; aspas de abrir, de fechar e retas agora são diferentes
+- Tudo 5% maior por igual: 14 px na Marlo Sans equivalem a 14 px na Geist
 - Número 1 com menos espaço à direita; em `tnum` ele não muda
 - `(c)`, `--` e `,.` não são mais trocados automaticamente por outros sinais
 
