@@ -1,0 +1,27 @@
+name: Publicar página
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, fonts/**, .github/workflows/pages.yaml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    # O plano gratuito do GitHub só publica páginas de repositório público.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3   # troca os links de docs/fonts pelos arquivos
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

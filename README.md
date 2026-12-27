@@ -1,20 +1,31 @@
+**English** | [Português](README.pt-BR.md)
+
 # Marlo Sans
 
-Família sem serifa para interfaces, com português completo, seis pesos, itálicos e versão variável.
-É derivada da [Asta Sans](https://github.com/42dot/Asta-Sans), da 42dot, e não tem vínculo com ela.
+A sans serif for interfaces, with full Portuguese support, six weights, italics and variable files. Its sibling,
+Marlo Sans Display, is tighter and simpler, for headlines.
+It is based on [Asta Sans](https://github.com/42dot/Asta-Sans) by 42dot and is not affiliated with it.
 
-## Arquivos
+### [Try the font in your browser](https://marlon-borges.github.io/marlo-sans/)
 
-| Pasta | Conteúdo | Uso |
+![Marlo Sans, a sans serif for interfaces and headlines](docs/images/cover.png)
+![Letters, figures, accents, punctuation and symbols](docs/images/glyphs.png)
+![Marlo Sans beside Marlo Sans Display, in all six weights](docs/images/cuts.png)
+![Cards, a menu, a form, a chart and buttons set in Marlo Sans](docs/images/ui.png)
+![OpenType features, off and on](docs/images/features.png)
+
+## Files
+
+| Folder | Contents | Use it for |
 |---|---|---|
-| `fonts/web` | 2 variáveis em `.woff2`, só latim e símbolos | sites e sistemas |
-| `fonts/variable` | 2 variáveis completas, com coreano | Figma e programas de design |
-| `fonts/ttf` | 12 arquivos, um por peso e estilo | programas sem suporte a variáveis |
-| `fonts/display` | a família Marlo Sans Display, com as mesmas três pastas, sem coreano | títulos |
+| `fonts/web` | 2 variable `.woff2` files, Latin and symbols only | websites and web apps |
+| `fonts/variable` | 2 full variable files, with Korean | Figma and other design apps |
+| `fonts/ttf` | 12 files, one per weight and style | apps without variable font support |
+| `fonts/display` | the Marlo Sans Display family, in the same three folders, without Korean | headlines |
 
-Instale as variáveis ou os TTFs de cada peso, não os dois: eles têm o mesmo nome de família.
+Install either the variable files or the single-weight TTFs, not both: they share the same family name.
 
-## Uso na web
+## On the web
 
 ```css
 @font-face {
@@ -32,18 +43,18 @@ Instale as variáveis ou os TTFs de cada peso, não os dois: eles têm o mesmo n
 }
 
 body { font-family: "Marlo Sans", system-ui, sans-serif; }
-.tabela { font-feature-settings: "tnum"; }          /* números de largura fixa */
-.codigo { font-feature-settings: "ss02", "ss04", "zero"; }
+.table { font-feature-settings: "tnum"; }          /* fixed-width figures */
+.code { font-feature-settings: "ss02", "ss04", "zero"; }
 ```
 
 ## Marlo Sans Display
 
-Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem espaços mais abertos e distingue melhor
-I, l e 1. Em relação a ela, a Display:
+For headlines from about 24 px. For smaller text use Marlo Sans, which has more open spacing and tells I, l and 1
+apart more clearly. Compared with it, Display:
 
-- tem espaços de 5% a 8% mais justos e traço um pouco mais fino no Regular e no Medium
-- usa por padrão I sem serifas, "a" e "u" sem perninha, "f" e "t" mais curtos e 3, 6 e 9 alternativos
-- traz as formas de texto de volta em `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u) e `ss06` (f, t)
+- is spaced 5% to 8% tighter, with slightly thinner strokes in Regular and Medium
+- defaults to an I without serifs, a and u without the tail, shorter f and t, and alternate 3, 6 and 9
+- brings the text forms back with `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u) and `ss06` (f, t)
 
 ```css
 @font-face {
@@ -56,29 +67,30 @@ I, l e 1. Em relação a ela, a Display:
 h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif; }
 ```
 
-## Alternativas da Marlo Sans
+## OpenType features in Marlo Sans
 
-| Feature | O que muda |
+| Feature | What changes |
 |---|---|
-| `ss01` | 3, 6 e 9 alternativos |
-| `ss02` | I maiúsculo sem serifas |
-| `ss03` | "a" sem a perninha |
-| `ss04` | "l" com perna reta |
-| `zero` | zero cortado |
-| `tnum` | números de largura fixa, para tabelas |
+| `ss01` | alternate 3, 6 and 9 |
+| `ss02` | capital I without serifs |
+| `ss03` | a without the tail |
+| `ss04` | l with a straight foot |
+| `zero` | slashed zero |
+| `tnum` | fixed-width figures, for tables |
+| `frac` | fractions |
 
-## O que muda em relação à Asta Sans
+## What differs from Asta Sans
 
-- Letras acentuadas do português e `ª º § ¡ ¿ ´ ¨ ¸ Ø ø ⌀ ≈ µ Δ π`
-- Itálicos de 9° em todos os caracteres
-- Medium com a espessura que a Asta tem no peso 540
-- Til e crase combinantes redesenhados; expoentes e `°` um pouco mais cheios
-- `: ; … • ·` e aspas alinhados às letras latinas; aspas de abrir, de fechar e retas agora são diferentes
-- Tudo 5% maior por igual: 14 px na Marlo Sans equivalem a 14 px na Geist
-- Número 1 com menos espaço à direita; em `tnum` ele não muda
-- `(c)`, `--` e `,.` não são mais trocados automaticamente por outros sinais
+- Accented letters for Portuguese, plus `ª º § ¡ ¿ ´ ¨ ¸ Ø ø ⌀ ≈ µ Δ π`
+- 9° italics for every character
+- Medium has the stroke weight Asta has at 540
+- Redrawn combining tilde and grave; slightly heavier superscripts and `°`
+- `: ; … • ·` and quotes aligned to the Latin letters; opening, closing and straight quotes are now distinct
+- Everything is evenly 5% larger: 14 px in Marlo Sans matches 14 px in Geist
+- The figure 1 has less space on its right; in `tnum` it is unchanged
+- `(c)`, `--` and `,.` are no longer replaced automatically with other signs
 
-## Compilar
+## Build
 
 ```bash
 python3.11 -m venv .venv
@@ -86,18 +98,19 @@ python3.11 -m venv .venv
 .venv/bin/python sources/build.py
 ```
 
-A primeira compilação leva alguns minutos, porque converte as fontes originais. Para desenhar, use
-`sources/build.py --rapido`, que ignora o coreano e grava em `build/`. As checagens de `sources/check.py`
-rodam no fim e interrompem a compilação se algo sair errado.
+The first build takes a few minutes because it converts the original fonts. While drawing, use
+`sources/build.py --rapido`, which skips Korean and writes to `build/`. The checks in `sources/check.py` run at the
+end and stop the build if something is wrong.
 
-## Testar sem instalar
+## Try it locally
 
 ```bash
 python3 -m http.server 8042
 ```
 
-Abra `http://localhost:8042/proof/` (ou `/proof/?rapido` para ver a compilação rápida).
+Open `http://localhost:8042/docs/` for the test page, or `/proof/` for the development one (`/proof/?rapido` shows the
+quick build). The images above come from `sources/samples.sh`, which needs Google Chrome.
 
-## Licença
+## License
 
-[SIL Open Font License 1.1](OFL.txt). A Asta Sans é de 42dot, Chang Song, Jihyun Ha e Beumky Hong.
+[SIL Open Font License 1.1](OFL.txt). Asta Sans is by 42dot, Chang Song, Jihyun Ha and Beumky Hong.

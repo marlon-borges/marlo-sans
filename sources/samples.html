@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- README images. Render with sources/samples.sh -->
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../docs/style.css">
+<style>
+body { width: 1600px; height: 800px; overflow: hidden; }
+section { display: none; width: 1600px; height: 800px; position: relative; overflow: hidden; }
+section:target { display: block; }
+h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; line-height: .92; }
+
+#cover { background: var(--blue); }
+#cover:target { display: grid; grid-template-columns: 760px 1fr; }
+#cover .l { padding: 64px; display: flex; flex-direction: column; justify-content: space-between; }
+#cover h1 { font-size: 252px; margin-left: -12px; }
+#cover .l p { font: 500 36px/1.15 var(--display); }
+.mosaic { display: grid; grid-template-columns: repeat(4, 210px); grid-template-rows: repeat(4, 200px); }
+.mosaic > * { display: grid; place-content: center; text-align: center; font: 700 120px/1 var(--display); letter-spacing: -.02em; overflow: hidden; }
+.i { background: var(--ink); color: var(--paper); } .p { background: var(--paper); } .ib { background: var(--ink); color: var(--blue); } .pb { background: var(--paper); color: var(--blue); }
+.c2 { grid-column: span 2; } .r2 { grid-row: span 2; }
+
+#glyphs { background: var(--ink); color: var(--paper); padding: 60px 64px; }
+#glyphs p { font: 500 85px/1.33 var(--text); white-space: nowrap; }
+#glyphs .b { color: var(--blue); }
+
+#cuts:target { display: grid; grid-template-columns: 1fr 1fr; }
+#cuts > div { padding: 56px 64px; display: flex; flex-direction: column; justify-content: space-between; }
+#cuts h2 { font-size: 60px; }
+#cuts .word { white-space: nowrap; font-size: 160px; line-height: .98; font-weight: 600; letter-spacing: -.01em; }
+#cuts .s { font: 400 25px/1.4 var(--text); }
+#cuts .wt { font-size: 78px; line-height: 1; display: flex; justify-content: space-between; }
+
+#features { background: var(--paper); padding: 52px 64px; }
+#features h2 { font-size: 60px; margin-bottom: 26px; }
+#features table { font: 500 44px/1 var(--text); }
+#features td { padding: 20px 0; border-top: 1.5px solid var(--ink); } #features tr { border: 0; } #features tr:hover { background: none; }
+#features td:first-child { font-size: 24px; width: 120px; } #features td:nth-child(2) { font-size: 24px; font-weight: 400; width: 390px; }
+#features td:nth-child(3) { width: 510px; color: color-mix(in srgb, var(--ink) 45%, var(--paper)); } #features td:last-child { color: var(--ink); }
+
+#ui { background: var(--blue); }
+#ui .ui { position: absolute; inset: 0; background: none; display: grid; grid-template-columns: 330px 460px 1fr; gap: 20px; padding: 44px; width: 1322px; height: 662px; zoom: 1.21; align-content: start; }
+#ui .stack { gap: 20px; align-content: start; }
+</style></head><body>
+<section id="cover"><div class="l"><h1>Marlo<br>Sans</h1><p>A sans serif for interfaces<br>and headlines.</p></div>
+<div class="mosaic"><div class="i r2 c2" style="font-size:440px;padding-bottom:50px">ã</div><div class="p">m²</div><div class="ib">5º</div>
+<div class="c2" style="background:var(--blue);font-size:98px;white-space:nowrap">R$ 1.369</div>
+<div class="p">&amp;</div><div class="i c2" style="font-size:92px;font-weight:300"><span>a<span style="font-weight:400">a</span><span style="font-weight:500">a</span><span style="font-weight:600">a</span><span style="font-weight:700">a</span><span style="font-weight:800">a</span></span></div><div class="pb" style="font-size:150px">→</div>
+<div class="ib" style="font-size:150px"><i>g</i></div><div class="p c2" style="font-size:104px">Itaú, 27</div><div class="i">%</div></div></section>
+
+<section id="glyphs"><p>ABCDEFGHIJKLMNOPQRSTUVW</p><p>XYZ abcdefghijklmnopqrstuvwxyz</p><p class="b">0123456789 R$ € £ ¥ % ‰ ½ ¼ ¾</p><p>ÁÂÃÀÇÉÊÍÓÔÕÚÜ áâãàçéêíóôõúü</p><p>&amp; @ # ? ! ¿ ¡ * / § ¶ † ( ) [ ] { } “ ” ‘ ’</p><p class="b">← → ↑ ↓ ↗ ↘ ⇒ + − × ÷ = ≠ ≈ ≤ ≥</p></section>
+
+<section id="cuts"><div class="p"><h2 style="font-family:var(--text)">Marlo Sans</h2><p class="word" style="font-family:var(--text)">Itaú 369<br>futuro</p><p class="s">For interfaces and reading. Serifs on the capital I and small feet on a and u keep words clear at 12 px.</p><p class="wt" style="font-family:var(--text)"><span style="font-weight:300">Aa</span><span style="font-weight:400">Aa</span><span style="font-weight:500">Aa</span><span style="font-weight:600">Aa</span><span style="font-weight:700">Aa</span><span style="font-weight:800">Aa</span></p></div>
+<div class="i"><h2>Marlo Sans Display</h2><p class="word" style="font-family:var(--display);color:var(--blue)">Itaú 369<br>futuro</p><p class="s">For titles from about 24 px. Tighter spacing and simpler letters, with the same proportions.</p><p class="wt" style="font-family:var(--display)"><i style="font-weight:300">Aa</i><i style="font-weight:400">Aa</i><i style="font-weight:500">Aa</i><i style="font-weight:600">Aa</i><i style="font-weight:700">Aa</i><i style="font-weight:800">Aa</i></p></div></section>
+
+<section id="features"><h2>OpenType features</h2><table id="ft"></table></section>
+
+<section id="ui"><div class="ui light">
+<div class="stack"><div class="card stat"><p>Budget</p><p class="v">R$ 452.318</p><p class="muted">30% above October</p></div><div class="card stat"><p>Measured</p><p class="v">2.480 m²</p><p class="muted">316 m² this week</p></div>
+<div class="menu"><p class="lab">My account</p><hr class="sep"><button>Profile<kbd>Ctrl P</kbd></button><button class="on">Billing<kbd>Ctrl B</kbd></button><button>Settings<kbd>Ctrl S</kbd></button><hr class="sep"><button>Invite people</button></div><div class="alert"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><b>Your budget is ready</b><p>Review the 36 items first.</p></div></div>
+<div class="stack"><div class="card dark" style="background:var(--ink);color:var(--paper);border:0"><header><h3>Spending by month</h3><p>In thousands of reais</p></header><ul class="bars" id="bars" style="height:176px"></ul></div>
+<div class="card form"><header style="margin:0"><h3>New project</h3><p>Give it a name. You can change this later.</p></header><div class="field"><label>Project name</label><input class="input" value="Condomínio Araçá"></div><div class="row end"><button class="btn outline">Cancel</button><button class="btn primary">Create project</button></div></div></div>
+<div class="stack"><div class="card"><header><h3>Measurements</h3><p>Everything due this month.</p></header><ul class="people"><li><span class="avatar">IA</span><div><p>Inês Araújo</p><small>Residencial São João</small></div><b class="num">R$ 1.369,50</b></li><li><span class="avatar">JG</span><div><p>João Gonçalves</p><small>Edifício Itaú, 5º andar</small></div><b class="num">R$ 98.360,00</b></li><li><span class="avatar">MC</span><div><p>Márcia Conceição</p><small>Galpão Aço &amp; Cia</small></div><b class="num">R$ 11.110,10</b></li></ul></div>
+<div class="card type"><h4>Titles and descriptions</h4><p class="lead">A lead paragraph introduces the page in one calm sentence.</p><div class="row wrap-r" style="margin-top:18px"><button class="btn primary">Save</button><button class="btn dark-b">Continue</button><button class="btn outline">Outline</button></div><div class="row" style="margin-top:18px"><span class="badge p">Approved</span><span class="badge s">Draft</span><span class="badge o">Archived</span><span class="badge d">Overdue</span></div></div></div>
+</div></section>
+<script>
+const F = [["ss01","Curved 3, 6 and 9","36 m², 9ª etapa"],["ss02","I without serifs","Itaú, Índice, II"],["ss03","a without the tail","andar, São, praça"],["ss04","l with a straight foot","local, plural, Il1"],["zero","Slashed zero","CEP 01000-200"],["tnum","Tabular figures","1.111,10"],["frac","Fractions","1/2 e 3/4"]];
+document.getElementById("ft").innerHTML = F.map(([t, d, s]) => `<tr><td>${t}</td><td>${d}</td><td>${s}</td><td style='font-feature-settings:"${t}"'>${s}</td></tr>`).join("");
+document.getElementById("bars").innerHTML = [42,58,36,64,71,49,82,90,66,88,77,100].map((h, i) => `<li><i style="height:${h}%"></i><span>${"DJFMAMJJASON"[i]}</span></li>`).join("");
+</script></body></html>
