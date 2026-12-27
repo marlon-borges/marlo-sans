@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PT = "ÁÀÂÃÄÇÉÈÊËÍÌÎÏÑÓÒÔÕÖÚÙÛÜÝáàâãäçéèêëíìîïñóòôõöúùûüýÿªº°§«»“”‘’–—…€¡¿´¨¸ØøµμΔ∆π≈⌀"
 ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "ss07": "R", "ss08": "G", "ss09": "ij.:;!?…·¡¿÷¨äïÜ", "zero": "0"}
 DISPLAY = {"ss05": "uúùûü", "ss06": "ft"}
-REDRAWN = {0x300, 0x303, *map(ord, "⁰¹²³⁴⁵⁶⁷⁸⁹°:;…•·“”‘’\"'")}  # mudaram de desenho ou de altura
+REDRAWN = {ord("I"), 0x300, 0x303, *map(ord, "⁰¹²³⁴⁵⁶⁷⁸⁹°:;…•·“”‘’\"'")}  # mudaram de desenho ou de altura
 
 
 def points(gs, name):
@@ -102,14 +102,14 @@ def check_display(path, font, text):
         dx = a[0][0] - b[0][0]
         return len(a) == len(b) and all(abs(p[0] - q[0] - dx) <= 1 and abs(p[1] - q[1]) <= 1 for p, q in zip(a, b))
 
-    for tag, chars in {"ss01": "369", "ss02": "IÍ", "ss03": "aãª", "ss05": "uú", "ss06": "ft"}.items():
+    for tag, chars in {"ss01": "369", "ss03": "aãª", "ss05": "uú", "ss06": "ft"}.items():
         for c in chars:
             assert same(shape(path, c, **{tag: True})[0], c), (path, c, tag, "não é a forma de texto")
             assert not same(shape(path, c)[0], c), (path, c, "o padrão deveria ser a forma nova")
     for pair in ("La", "Za", "Lã", "SJ", "BJ", "(j", "YY", "VY", "vv", "wz", "yy", "tt", "ff", "ft", "9,", "7,", "0,", "11"):
         for weight in (300, 400, 800):
             assert gap(path, font, pair, weight) >= 5, (path, pair, weight, "letras encostando")
-    for c in "rgnRSÇ25":
+    for c in "rgnRSÇ25IÍ":
         assert same(shape(path, c)[0], c), (path, c, "não deveria mudar")
 
 
@@ -129,6 +129,10 @@ def check_features(path, font, alternates):
     assert len({gs[n].width for n in shape(path, "0123456789", tnum=True)}) == 1, "números tabulares desiguais"
     assert shape(path, "0", zero=True, tnum=True) == ["zero.tnum.zero"]
     assert shape(path, "fl", ss04=True) == ["f", "l.ss04"]
+    for c in "IÍ":
+        plain, serif = (max(p[0] for p in q) - min(p[0] for p in q) for q in
+                        (points(gs, shape(path, c, ss02=on)[0]) for on in (False, True)))
+        assert plain < serif, (path, c, "o I padrão deveria ser sem serifas")
     for text in ("(c)", "(C)", "a--b", "2,.5"):
         assert len(shape(path, text)) == len(text), (text, "troca automática")
     for text in ("tt", "ff", "fi", "fl", "ffi", "ffl", "->", "-->", "--->", "<-", "<--", "<---", "<->", "=>", "<=>", "!="):

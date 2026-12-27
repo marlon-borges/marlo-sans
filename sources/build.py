@@ -270,19 +270,28 @@ def add_portuguese(font, light, heavy):
 
 
 def add_plain_i(font):
-    """ss02: I sem serifas, com a haste do próprio I e os espaços laterais do H."""
-    bar = font["I"][0]
-    xs = [p.x for p in bar]
+    """O I padrão não tem serifas: usa a haste do I da Asta e os espaços laterais do H. O desenho serifado vira I.ss02."""
+    plain = font["I"]
+    serif = new_glyph(font, "I.ss02", plain.width)
+    draw(font, serif, "I", Transform())
+    serif.anchors = copy.deepcopy(plain.anchors)
+    for g in font:  # algarismos romanos e o I de largura inteira continuam serifados
+        for c in g.components:
+            if c.baseGlyph == "I":
+                c.baseGlyph = "I.ss02"
+    for members in font.groups.values():
+        if "I" in members:
+            members[members.index("I")] = "I.ss02"
+    font.groups["public.kern1.KO_H"].append("I")
+    font.groups["public.kern2.KO_H"].append("I")
+
+    xs = [p.x for p in serif[0]]
     side = font["H"].getBounds(font).xMin
-    g = new_glyph(font, "I.ss02", round(2 * side + max(xs) - min(xs)))
-    draw(font, g, "I", Transform(1, 0, 0, 1, side - min(xs), 0), contours=[0])
-    dx = g.width / 2 - anchors(font["I"])["top"].x
-    g.anchors = [Anchor(name=a.name, x=round(a.x + dx), y=a.y)
-                 for a in font["I"].anchors if a.name in ("top", "bottom")]
-    font.groups["public.kern1.KO_H"].append("I.ss02")
-    font.groups["public.kern2.KO_H"].append("I.ss02")
-    for accent in ("grave", "acute", "circumflex", "dieresis"):
-        compose(font, "I%s.ss02" % accent, "I.ss02", ACCENTS[accent])
+    plain.clearContours()
+    plain.width = round(2 * side + max(xs) - min(xs))
+    draw(font, plain, "I.ss02", Transform(1, 0, 0, 1, side - min(xs), 0), contours=[0])
+    dx = plain.width / 2 - anchors(serif)["top"].x
+    plain.anchors = [Anchor(name=a.name, x=round(a.x + dx), y=a.y) for a in serif.anchors if a.name in ("top", "bottom")]
 
 
 SUPERIORS = [f"{n}superior" for n in ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")] + ["degree"]
@@ -432,6 +441,8 @@ def add_alternates(font):
     for accent in ("grave", "acute", "circumflex", "tilde", "dieresis"):
         compose(font, f"a{accent}.ss03", "a.ss03", ACCENTS[accent])
         kern_like(font, f"a{accent}.ss03", "a")
+    for accent in ("grave", "acute", "circumflex", "dieresis"):
+        compose(font, f"I{accent}.ss02", "I.ss02", ACCENTS[accent])
 
     # l com a perna do t
     b, t = font["l"].getBounds(font), font["t"][0]
@@ -612,7 +623,7 @@ def add_round_dots(font, display):
 
 A_FORMS = ["a", "agrave", "aacute", "acircumflex", "atilde", "adieresis", "ordfeminine"]
 ALTERNATES = {
-    "ss02": ("I sem serifas", ["I", "Igrave", "Iacute", "Icircumflex", "Idieresis"]),
+    "ss02": ("I com serifas", ["I", "Igrave", "Iacute", "Icircumflex", "Idieresis"]),
     "ss03": ("a sem perninha", A_FORMS),
     "ss04": ("l com perna reta", ["l"]),
     "ss07": ("R com perna curva", ["R"]),
@@ -662,7 +673,6 @@ def features(text, alternates):
 
 # Na Display as formas novas são o padrão e as alternativas trazem de volta as da Marlo de texto
 DISPLAY_ALTERNATES = {
-    "ss02": ("I com serifas", ALTERNATES["ss02"][1]),
     "ss03": ("a com perninha", A_FORMS),
     "ss05": ("u com perninha", ["u", "ugrave", "uacute", "ucircumflex", "udieresis"]),
     "ss06": ("f e t de texto", ["f", "t"]),
@@ -860,8 +870,8 @@ def load(quick, angle=0, display=False):
                 members[:] = [m for m in members if m in font]
             for pair in [p for p in font.kerning if any(m not in font and m not in font.groups for m in p)]:
                 del font.kerning[pair]
-        add_portuguese(font, light, heavy)
         add_plain_i(font)
+        add_portuguese(font, light, heavy)
         thicken_superiors(font, light, heavy)
         lower_punctuation(font)
         font["one"].width -= 78  # a Asta deixa um vão à direita do 1; o tabular (one.tnum) não muda

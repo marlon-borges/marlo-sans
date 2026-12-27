@@ -46,12 +46,12 @@ body { font-family: "Marlo Sans", system-ui, sans-serif; }
 
 ## Marlo Sans Display
 
-Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem espaços mais abertos e distingue melhor
-I, l e 1. Em relação a ela, a Display:
+Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem espaços mais abertos e separa melhor
+as palavras. Em relação a ela, a Display:
 
 - tem espaços de 5% a 8% mais justos e traço um pouco mais fino no Regular e no Medium
-- usa por padrão I sem serifas, "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos e pontos redondos
-- traz as formas de texto de volta em `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u), `ss06` (f, t) e `ss09`
+- usa por padrão "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos e pontos redondos
+- traz as formas de texto de volta em `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t) e `ss09`
   (pontos quadrados)
 
 ```css
@@ -71,7 +71,7 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 |---|---|
 | `liga` | junta `tt ff fi fl` e transforma `->` `-->` `--->` `<-` `<->` `=>` `!=` em sinais; vem ligado |
 | `ss01` | 3, 6 e 9 alternativos |
-| `ss02` | I maiúsculo sem serifas |
+| `ss02` | I maiúsculo com serifas, para diferenciar do l e do 1 |
 | `ss03` | "a" sem a perninha |
 | `ss04` | "l" com perna reta |
 | `ss07` | R com a perna curva |
@@ -82,12 +82,13 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 | `tnum` | números de largura fixa, para tabelas |
 | `frac` | frações |
 
-`liga`, `ss04`, `ss07`, `ss08`, `case`, `zero`, `tnum` e `frac` funcionam igual na Marlo Sans Display. No Figma, `liga` é o botão
+`liga`, `ss02`, `ss04`, `ss07`, `ss08`, `case`, `zero`, `tnum` e `frac` funcionam igual na Marlo Sans Display. No Figma, `liga` é o botão
 Ligatures das opções de texto. Na web, desligue com `font-variant-ligatures: none`; os navegadores também desligam
 sozinhos em textos com `letter-spacing`.
 
 ## O que muda em relação à Asta Sans
 
+- I maiúsculo sem serifas; o original está em `ss02`
 - Letras acentuadas do português e `ª º § ¡ ¿ ´ ¨ ¸ Ø ø ⌀ ≈ µ Δ π`
 - Itálicos de 9° em todos os caracteres
 - Medium com a espessura que a Asta tem no peso 540
