@@ -6,8 +6,6 @@ A sans serif for interfaces, with full Portuguese support, six weights, italics 
 Marlo Sans Display, is tighter and simpler, for headlines.
 It is based on [Asta Sans](https://github.com/42dot/Asta-Sans) by 42dot and is not affiliated with it.
 
-### [Try the font in your browser](https://marlon-borges.github.io/marlo-sans/)
-
 ![Marlo Sans, a sans serif for interfaces and headlines](docs/images/cover.png)
 ![Letters, figures, accents, punctuation and symbols](docs/images/glyphs.png)
 ![Marlo Sans beside Marlo Sans Display, in all six weights](docs/images/cuts.png)
