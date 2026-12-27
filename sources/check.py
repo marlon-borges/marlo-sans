@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import uharfbuzz as hb
+from fontTools.pens.basePen import decomposeQuadraticSegment
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
@@ -10,6 +11,7 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 PT = "ÁÀÂÃÄÇÉÈÊËÍÌÎÏÑÓÒÔÕÖÚÙÛÜÝáàâãäçéèêëíìîïñóòôõöúùûüýÿªº°§«»“”‘’–—…€¡¿´¨¸ØøµμΔ∆π≈⌀"
 ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "zero": "0"}
+DISPLAY = {"ss05": "uúùûü", "ss06": "ft"}
 REDRAWN = {0x300, 0x303, *map(ord, "⁰¹²³⁴⁵⁶⁷⁸⁹°:;…•·“”‘’\"'")}  # mudaram de desenho ou de altura
 
 
@@ -26,6 +28,36 @@ def shape(path, text, **feats):
     buf.guess_segment_properties()
     hb.shape(font, buf, feats)
     return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos]
+
+
+def gap(path, font, pair, weight):
+    """Menor distância horizontal entre duas letras vizinhas, em faixas de 10 unidades de altura."""
+    face = hb.Font(hb.Face(hb.Blob.from_file_path(str(path))))
+    face.set_variations({"wght": weight})
+    buf = hb.Buffer()
+    buf.add_str(pair)
+    buf.guess_segment_properties()
+    hb.shape(face, buf)
+    gs, edges = font.getGlyphSet(location={"wght": weight}), []
+    for info, pick in zip(buf.glyph_infos, (max, min)):
+        pen, rows = DecomposingRecordingPen(gs), {}
+        gs[face.glyph_to_string(info.codepoint)].draw(pen)
+        for op, args in pen.value:
+            if op == "moveTo":
+                start = at = args[0]
+                continue
+            curves = decomposeQuadraticSegment(args) if op == "qCurveTo" else [(at, args[0] if args else start)]
+            for q, end in curves:
+                for i in range(101):
+                    t = i / 100
+                    x, y = (((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c) if op == "qCurveTo" else a + (c - a) * t
+                            for a, b, c in zip(at, q, end))
+                    row = round(y / 10)
+                    rows[row] = pick(rows.get(row, x), x)
+                at = end
+        edges.append(rows)
+    advance = buf.glyph_positions[0].x_advance
+    return min(advance + edges[1][n] - x for y, x in edges[0].items() for n in (y - 1, y, y + 1) if n in edges[1])
 
 
 def check_upright(path, font, cmap):
@@ -55,16 +87,44 @@ def check_upright(path, font, cmap):
     assert len({str(points(gs, cmap[ord(c)])) for c in "“”\""}) == 3, "aspas iguais"
 
 
-def check_features(path, font):
+def check_display(path, font, text):
+    """A Display é mais justa que a Marlo de texto e não junta letras em ligaduras com o f antigo."""
+    line = "Medição do 5º andar, a construção já não tinha água e o João avisou"
+    for weight, low, high in ((400, 0.91, 0.93), (700, 0.93, 0.95)):
+        a, b = (sum(gs[f.getBestCmap()[ord(c)]].width for c in line)
+                for f, gs in ((f, f.getGlyphSet(location={"wght": weight})) for f in (font, text)))
+        assert low <= a / b <= high, (path, weight, a / b, "aperto fora do previsto")
+    assert len(shape(path, "fi")) == 2 and max(font.getBestCmap()) < 0x3000
+    gs, ref = font.getGlyphSet(), text.getGlyphSet()  # Light: mesma espessura nas duas famílias
+
+    def same(name, char):
+        a, b = points(gs, name), points(ref, text.getBestCmap()[ord(char)])
+        dx = a[0][0] - b[0][0]
+        return len(a) == len(b) and all(abs(p[0] - q[0] - dx) <= 1 and abs(p[1] - q[1]) <= 1 for p, q in zip(a, b))
+
+    for tag, chars in {"ss01": "369", "ss02": "IÍ", "ss03": "aãª", "ss05": "uú", "ss06": "ft"}.items():
+        for c in chars:
+            assert same(shape(path, c, **{tag: True})[0], c), (path, c, tag, "não é a forma de texto")
+            assert not same(shape(path, c)[0], c), (path, c, "o padrão deveria ser a forma nova")
+    for pair in ("La", "Za", "Lã", "SJ", "BJ", "(j", "YY", "VY", "vv", "wz", "yy", "tt", "ff", "ft", "9,", "7,", "0,", "11"):
+        for weight in (300, 400, 800):
+            assert gap(path, font, pair, weight) >= 5, (path, pair, weight, "letras encostando")
+    for c in "rgnRSÇ25":
+        assert same(shape(path, c)[0], c), (path, c, "não deveria mudar")
+
+
+def check_features(path, font, alternates):
     x_height = max(p[1] for p in points(font.getGlyphSet(location={"wght": 400}), "x")) / font["head"].unitsPerEm
     assert abs(x_height - 0.53) < 0.002, (path, x_height, "altura do x diferente da Geist")
-    for tag, letters in ALTERNATES.items():
+    for tag, letters in alternates.items():
         for c in letters:
             off, on = shape(path, c), shape(path, c, **{tag: True})
             assert len(on) == 1 and on != off and on[0].endswith("." + tag), (tag, c, off, on)
     gs = font.getGlyphSet()
-    for name in [n for n in font.getGlyphOrder() if "." in n and n.rpartition(".")[2] in ALTERNATES]:
+    for name in [n for n in font.getGlyphOrder() if "." in n and n.rpartition(".")[2] in alternates]:
         ys, base = ([p[1] for p in points(gs, n)] for n in (name, name.rpartition(".")[0]))
+        if name == "t.ss06":
+            continue  # o t da Display é mais baixo de propósito
         assert abs(min(ys) - min(base)) <= 1 and abs(max(ys) - max(base)) <= 1, (name, "altura diferente da letra original")
     assert len({gs[n].width for n in shape(path, "0123456789", tnum=True)}) == 1, "números tabulares desiguais"
     assert shape(path, "0", zero=True, tnum=True) == ["zero.tnum.zero"]
@@ -75,22 +135,28 @@ def check_features(path, font):
 
 
 def main(upright, italic):
+    display = "Display" in Path(upright).name
     fonts = [(p, TTFont(p)) for p in (upright, italic)]
     for path, font in fonts:
         assert not [c for c in PT if ord(c) not in font.getBestCmap()], (path, "faltam caracteres do português")
-        check_features(path, font)
+        check_features(path, font, ALTERNATES | DISPLAY if display else ALTERNATES)
     (_, a), (_, b) = fonts
-    check_upright(upright, a, a.getBestCmap())
+    if display:
+        for path, font in fonts:
+            check_display(path, font, TTFont(ROOT / "fonts/variable" / Path(path).name.replace("Display", "")))
+    else:
+        check_upright(upright, a, a.getBestCmap())
     assert {g: m[0] for g, m in a["hmtx"].metrics.items()} == {g: m[0] for g, m in b["hmtx"].metrics.items()}, "larguras do itálico"
     assert b["post"].italicAngle == -9 and b["head"].macStyle & 2 and b["OS/2"].fsSelection & 1
     print("ok:", upright, italic, sep="\n  ")
     if Path(upright).parent.name != "variable":
         return
 
+    folder = Path(upright).parent.parent
     for path, font in fonts:
-        web = TTFont(ROOT / "fonts/web" / f"{Path(path).stem}.woff2")
+        web = TTFont(folder / "web" / f"{Path(path).stem}.woff2")
         assert not [c for c in PT if ord(c) not in web.getBestCmap()] and "fvar" in web
-    statics = sorted((ROOT / "fonts/ttf").glob("*.ttf"))
+    statics = sorted((folder / "ttf").glob("*.ttf"))
     assert len(statics) == 12, statics
     for p in statics:
         font = TTFont(p)
@@ -100,7 +166,7 @@ def main(upright, italic):
         assert "fvar" not in font and not [c for c in PT if ord(c) not in cmap], p
         assert bool(font["OS/2"].fsSelection & 1) == slanted == bool(font["head"].macStyle & 2), p
         assert font["head"].unitsPerEm == fonts[slanted][1]["head"].unitsPerEm, p
-        for c in "aHIç가":
+        for c in "aHIç" if display else "aHIç가":
             assert abs(gs[cmap[ord(c)]].width - ref[cmap[ord(c)]].width) <= 1, (p, c)
         assert shape(p, "Í", ss02=True) == ["Iacute.ss02"], p
         print("ok:", p.name, "|", font["name"].getDebugName(4))

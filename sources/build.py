@@ -1,7 +1,8 @@
 """Compila a Marlo Sans a partir das fontes originais da Asta Sans.
 
-python sources/build.py            família completa
+python sources/build.py            as duas famílias, Marlo Sans e Marlo Sans Display
 python sources/build.py --rapido   sem coreano, só as variáveis, em build/ (para desenhar e testar)
+python sources/build.py --display  só a família Display
 """
 import copy
 import math
@@ -17,6 +18,7 @@ from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.misc.transform import Transform
 from fontTools.otlLib.builder import buildStatTable
 from fontTools.pens.areaPen import AreaPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont, newTable
@@ -28,6 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "sources"
 MASTERS = SRC / "masters"
 WEIGHTS = {"Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 800}
+FAMILIES = {False: "Marlo Sans", True: "Marlo Sans Display"}  # chave: é a Display?
 ITALIC = 9  # graus
 EM = 953  # a Asta usa 1000; com menos unidades por em tudo cresce 5% por igual e o x fica do tamanho do da Geist
 MEDIUM = 470  # escala interna: 470 é o antigo wght 540 (o Medium original era 450)
@@ -468,14 +471,14 @@ UNSAFE = ("hyphen hyphen by endash", "comma period by periodcentered",
           "parenleft C parenright by copyright", "parenleft c parenright by copyright")
 
 
-def features(text):
+def features(text, alternates):
     old = "gravecomb hungarumlautcomb ringcomb tildecomb]"
     assert old in text and all(f"sub {u};\n" in text for u in UNSAFE)
     text = text.replace(old, old[:-1] + " acutecomb circumflexcomb dieresiscomb]")
     for u in UNSAFE:
         text = text.replace(f"sub {u};\n", "")
-    text = text.replace("feature ss01;\n", "feature ss01;\n" + "".join(f"feature {t};\n" for t in ALTERNATES), 1)
-    for tag, (label, glyphs) in ALTERNATES.items():
+    text = text.replace("feature ss01;\n", "feature ss01;\n" + "".join(f"feature {t};\n" for t in alternates), 1)
+    for tag, (label, glyphs) in alternates.items():
         subs = "".join(f"sub {g} by {g}.{tag};\n" for g in glyphs)
         if label:
             subs = f'featureNames {{\n  name "{label}";\n}};\n' + subs
@@ -485,6 +488,124 @@ def features(text):
         else:  # antes do liga, para "fl" não esconder o l alternativo
             text = text.replace("feature liga {", block + "feature liga {", 1)
     return text
+
+
+# ---------- display ----------
+
+# Na Display as formas novas são o padrão e as alternativas trazem de volta as da Marlo de texto
+DISPLAY_ALTERNATES = {
+    "ss02": ("I com serifas", ALTERNATES["ss02"][1]),
+    "ss03": ("a com perninha", A_FORMS),
+    "ss05": ("u com perninha", ["u", "ugrave", "uacute", "ucircumflex", "udieresis"]),
+    "ss06": ("f e t de texto", ["f", "t"]),
+}
+
+
+def add_display_forms(font):
+    v = lambda light, heavy: round(between(font, light, heavy))
+    s = stem(font)
+
+    # u: um arco só, que sobe direto na haste direita
+    p = font["u"][0]
+    b, k = font["u"].getBounds(font), 0.36
+    left, right, top = b.xMin, b.xMax, p[0].y
+    base, floor, mid = -10, v(40, 95), (left + right) / 2
+    bend, inner = v(196, 212), v(200, 206)
+    g = alternate(font, "u", "ss05")
+    pen = g.getPen()
+    pen.moveTo((right - s, top))
+    pen.lineTo((right - s, inner))
+    half = mid - left - s
+    pen.curveTo((right - s, floor + (inner - floor) * k), (mid + half * (1 - k), floor), (mid, floor))
+    pen.curveTo((mid - half * (1 - k), floor), (left + s, floor + (inner - floor) * k), (left + s, inner))
+    pen.lineTo((left + s, top))
+    pen.lineTo((left, top))
+    pen.lineTo((left, bend))
+    half = mid - left
+    pen.curveTo((left, base + (bend - base) * k), (mid - half * (1 - k), base), (mid, base))
+    pen.curveTo((mid + half * (1 - k), base), (right, base + (bend - base) * k), (right, bend))
+    pen.lineTo((right, top))
+    pen.closePath()
+    round_points(g)
+    g.anchors = copy.deepcopy(font["u"].anchors)
+    for accent in ("grave", "acute", "circumflex", "dieresis"):
+        compose(font, f"u{accent}.ss05", "u.ss05", ACCENTS[accent])
+        kern_like(font, f"u{accent}.ss05", "u")
+
+    # f e t: barra e gancho mais curtos; o t também fica um pouco mais baixo
+    for base, rights, lefts, cut, trim in (("f", ((0, 2), (0, 3), (1, 1), (1, 2)), ((1, 0), (1, 3)), v(34, 30), v(10, 8)),
+                                           ("t", ((0, 0), (0, 1), (0, 13), (0, 14)), ((0, 6), (0, 7)), v(28, 24), v(8, 2))):
+        g = alternate(font, base, "ss06", font[base].width - cut - trim + v(26, 22))  # folga para "tt" e "ft" não emendarem
+        draw(font, g, base, Transform())
+        for c, i in rights:
+            g[c][i].x -= cut
+        for c, i in lefts:
+            g[c][i].x += trim
+        if base == "t":
+            g[0][3].y -= 16
+            g[0][4].y -= 16
+        for c in g:
+            for q in c:
+                q.x += v(8, 8) - trim
+
+
+def promote(font):
+    """Troca o desenho de cada letra com o da sua alternativa; exige glifos sem componentes."""
+    pairs = [(g, f"{g}.{tag}") for tag, (_, glyphs) in DISPLAY_ALTERNATES.items() for g in glyphs]
+    pairs += [(n + t, f"{n}{t}.001") for n in ("three", "six", "nine") for t in ("", ".tnum")]
+    for a, b in ((font[a], font[b]) for a, b in pairs):
+        a.contours, b.contours = b.contours, a.contours
+        a.anchors, b.anchors = b.anchors, a.anchors
+        a.width, b.width = b.width, a.width
+    # o kerning de texto puxa demais a vírgula nestes espaços justos, e o 9 novo termina curvo, não na diagonal
+    def loosen(first, second, extra):
+        sides = [[n] + [g for g, m in font.groups.items() if g.startswith(f"public.kern{i}") and n in m]
+                 for i, n in ((1, first), (2, second))]
+        value = next((font.kerning[a, b] for a in sides[0] for b in sides[1] if (a, b) in font.kerning), 0)
+        font.kerning[first, second] = value + extra
+
+    for first in "LZ":
+        for second in A_FORMS[:-1]:
+            loosen(first, second, 22)
+    loosen("parenleft", "j", 24)
+    for first in "BCDGOS":
+        loosen(first, "J", 14)
+    loosen("Y", "Y", 10)
+    for digit, comma, period in (("zero", -60, 0), ("eight", -50, 0), ("nine", -45, -20), ("nine.001", -95, -45),
+                                 ("seven", -100, -70)):
+        font.kerning[digit, "comma"], font.kerning[digit, "period"] = comma, period
+
+
+DIAGONALS = {"J", "V", "W", "X", "Y", "Yacute", "v", "w", "y", "yacute", "ydieresis", "z"}  # já quase encostam
+
+
+def tighten(font):
+    """Espaços de título: tira o mesmo de cada letra, metade de cada lado."""
+    cut = between(font, 38, 22)
+    flat = {}
+    for g in font:  # sem componentes, cada glifo anda uma vez só
+        if g.components:
+            pen = DecomposingRecordingPen(font)
+            g.draw(pen)
+            flat[g.name] = pen
+    for name, pen in flat.items():
+        g = font[name]
+        g.clearContours()
+        g.clearComponents()
+        pen.replay(g.getPen())
+    for g in font:
+        code = g.unicode or 0
+        if g.name in ("space", "uni00A0", "nbspace") or code in (0x20, 0xA0):
+            g.width -= 26
+            continue
+        mark = any(a.name.startswith("_") for a in g.anchors) or unicodedata.category(chr(code)).startswith("M")
+        if not len(g) or mark or not g.width or 0x2300 < code or 0x2190 <= code < 0x2200:
+            continue  # acentos, setas, quadros e larguras asiáticas ficam como estão
+        small = g.name in SUPERIORS or g.name.startswith("ord")
+        d = round(cut * (0.6 if small else 0.45 if g.name in DIAGONALS else 1))
+        g.width -= d
+        for item in [q for c in g for q in c] + list(g.anchors):
+            item.x -= d // 2
 
 
 # ---------- itálico ----------
@@ -543,13 +664,17 @@ def convert():
                         "-m", MASTERS], check=True, stderr=subprocess.DEVNULL)
 
 
-def load(quick, angle=0):
+def load(quick, angle=0, display=False):
     ds = DesignSpaceDocument.fromfile(SRC / "AstaSans.designspace")
     axis = ds.axes[0]
     axis.map = [(u, MEDIUM if u == 500 else d) for u, d in axis.map]
+    if display:  # traço 5% mais fino nos pesos de leitura
+        axis.map = [(u, {400: 385, 500: 455}.get(u, d)) for u, d in axis.map]
     for i in ds.instances:
         if i.styleName == "Medium":
-            i.location = {"Weight": MEDIUM}
+            i.location = {"Weight": dict(axis.map)[500]}
+        if i.styleName == "Regular":
+            i.location = {"Weight": dict(axis.map)[400]}
         if angle:
             i.styleName = "Italic" if i.styleName == "Regular" else f"{i.styleName} Italic"
             i.name = f"{i.familyName} {i.styleName}"
@@ -574,7 +699,14 @@ def load(quick, angle=0):
         font["one"].width -= 78  # a Asta deixa um vão à direita do 1; o tabular (one.tnum) não muda
         add_symbols(font)
         add_alternates(font)
-        font.features.text = features(font.features.text)
+        if display:
+            add_display_forms(font)
+            tighten(font)
+            promote(font)
+            text = font.features.text.replace('name "Normal figure"', 'name "3 6 9 de texto"')
+            # as ligaduras fi, fl e ff usam o f de texto; o f curto não precisa delas
+            font.features.text = "".join(l for l in text.splitlines(True) if not l.startswith("sub f "))
+        font.features.text = features(font.features.text, ALTERNATES | (DISPLAY_ALTERNATES if display else {}))
         font.info.openTypeOS2VendorID = "NONE"  # "42" é o identificador da 42dot
         if angle:
             slant(font, angle)
@@ -586,11 +718,11 @@ def load(quick, angle=0):
     return ds
 
 
-def rename(font):
+def rename(font, family):
     for r in font["name"].names:
         text = r.toUnicode()
         if r.nameID not in (0, 13, 14):  # copyright e licença ficam como estão
-            r.string = text.replace("Asta Sans", "Marlo Sans").replace("AstaSans", "MarloSans")
+            r.string = text.replace("Asta Sans", family).replace("AstaSans", family.replace(" ", ""))
     gasp = font["gasp"] = newTable("gasp")  # mesmo ajuste do post.py original
     gasp.version, gasp.gaspRange = 1, {65535: 0x000A}
 
@@ -604,14 +736,14 @@ def link_styles(font, italic):
                           dict(tag="ital", name="Italic", values=[ital])], macNames=False)
 
 
-def static(variable, weight, italic):
+def static(variable, family, weight, italic):
     font = instantiateVariableFont(TTFont(variable), {"wght": WEIGHTS[weight]})
-    name, family = font["name"], "Marlo Sans"
+    name = font["name"]
     ribbi, bold = weight in ("Regular", "Bold"), weight == "Bold"
     style = " ".join(w for w in (weight if weight != "Regular" or not italic else "", "Italic" if italic else "") if w)
     for nid in (16, 17, 25):
         name.removeNames(nameID=nid)
-    file = f"MarloSans-{style.replace(' ', '')}"
+    file = f"{family.replace(' ', '')}-{style.replace(' ', '')}"
     values = {1: family if ribbi else f"{family} {weight}", 2: style if ribbi else "Italic" if italic else "Regular",
               3: f"1.000;NONE;{file}", 4: f"{family} {style}", 6: file}
     if not ribbi:
@@ -623,27 +755,38 @@ def static(variable, weight, italic):
     os2.fsSelection = os2.fsSelection & ~0x61 | (0x20 * bold) | (0x01 * italic) | (0x40 * (not bold and not italic))
     font["head"].macStyle = bold | italic << 1
     del font["STAT"]
-    font.save(ROOT / f"fonts/ttf/{file}.ttf")
+    out = variable.parent.parent / f"ttf/{file}.ttf"
+    out.parent.mkdir(exist_ok=True)
+    font.save(out)
 
 
-def web(variable):
+def latin(font, **options):
     """Só latim e símbolos: o coreano é quase todo o peso do arquivo."""
-    options = subset.Options(layout_features=["*"], flavor="woff2", name_IDs=["*"], notdef_outline=True)
-    font = TTFont(variable)
+    options = subset.Options(layout_features=["*"], name_IDs=["*"], notdef_outline=True, **options)
     sub = subset.Subsetter(options)
     sub.populate(unicodes=[c for c in font.getBestCmap() if c < 0x3000])
     sub.subset(font)
-    out = ROOT / "fonts/web" / f"{Path(variable).stem}.woff2"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    return options
+
+
+def web(variable):
+    font = TTFont(variable)
+    options = latin(font, flavor="woff2")
+    out = variable.parent.parent / f"web/{variable.stem}.woff2"
+    out.parent.mkdir(exist_ok=True)
     subset.save_font(font, out, options)
 
 
-def build(quick, italic):
-    font = compileVariableTTF(load(quick, ITALIC if italic else 0), removeOverlaps=False)
-    rename(font)
+def build(quick, display, italic):
+    family = FAMILIES[display]
+    font = compileVariableTTF(load(quick or display, ITALIC if italic else 0, display), removeOverlaps=False)
+    rename(font, family)
     link_styles(font, italic)
     font["head"].unitsPerEm = EM
-    out = ROOT / ("build" if quick else "fonts/variable") / f"MarloSans{'-Italic' if italic else ''}[wght].ttf"
+    if display:
+        latin(font, glyph_names=True)
+    folder = ROOT / ("build" if quick else "fonts/display/variable" if display else "fonts/variable")
+    out = folder / f"{family.replace(' ', '')}{'-Italic' if italic else ''}[wght].ttf"
     out.parent.mkdir(parents=True, exist_ok=True)
     font.save(out)
     return out
@@ -651,16 +794,18 @@ def build(quick, italic):
 
 def main():
     quick = "--rapido" in sys.argv
+    displays = [True] if "--display" in sys.argv else [False] if quick else [False, True]
     convert()
     with ProcessPoolExecutor(4) as pool:
-        fonts = list(pool.map(build, [quick] * 2, [False, True]))
+        jobs = [(d, i) for d in displays for i in (False, True)]
+        fonts = dict(zip(jobs, pool.map(build, [quick] * len(jobs), *zip(*jobs))))
         if not quick:
-            (ROOT / "fonts/ttf").mkdir(parents=True, exist_ok=True)
-            jobs = [pool.submit(static, f, w, i) for i, f in enumerate(fonts) for w in WEIGHTS]
-            jobs += [pool.submit(web, f) for f in fonts]
-            for job in jobs:
-                job.result()
-    subprocess.run([sys.executable, SRC / "check.py", *fonts], check=True)
+            tasks = [pool.submit(static, f, FAMILIES[d], w, i) for (d, i), f in fonts.items() for w in WEIGHTS]
+            tasks += [pool.submit(web, f) for f in fonts.values()]
+            for task in tasks:
+                task.result()
+    for d in displays:
+        subprocess.run([sys.executable, SRC / "check.py", fonts[d, False], fonts[d, True]], check=True)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,8 @@
   .over .m { color: #4a86ff; }
   .chars { font-size: 44px; line-height: 1.45; letter-spacing: .12em; overflow-wrap: anywhere; }
   .weights p { margin: 0; font-size: 40px; line-height: 1.35; }
+  .d { font-size: var(--size); line-height: 1.2; font-weight: var(--wght); font-family: Display; font-feature-settings: var(--dfeat); font-style: var(--style); outline: 0; }
+  #drows > div > div { font-size: var(--size); line-height: 1.2; }
   .text { max-width: 65ch; }
 </style>
 <header>
@@ -40,6 +42,11 @@
   <span id="feats"></span>
 </header>
 <main>
+  <h2>Display: marque para trazer de volta a letra da Marlo de texto</h2>
+  <p id="dfeats"></p>
+  <div class="m d" id="dtext" contenteditable spellcheck="false">Sua obra turbinada: 1.369 frutas, Índice útil</div>
+  <div class="rows" id="drows"></div>
+
   <h2>Clique e digite o que quiser</h2>
   <div class="m big" id="free" contenteditable spellcheck="false">5º andar, Itaú Iguaçu Índice</div>
 
@@ -104,6 +111,17 @@
   $("cols").append(...all.map(f => { const p = make("p", sample, f === "Marlo" ? "m" : "", f); p.style.fontSize = "16px"; return wrap(make("h3", f), p); }));
 
   const root = document.documentElement.style;
+
+  // Display: as letras novas são o padrão, e cada alternativa traz a da Marlo de texto
+  face("Display", "../fonts/display/variable/MarloSansDisplay[wght].ttf");
+  face("Display", "../fonts/display/variable/MarloSansDisplay-Italic[wght].ttf", "italic");
+  $("dfeats").innerHTML = Object.entries({ ss02: "I com serifas", ss03: "a com perninha", ss05: "u com perninha", ss06: "f e t de texto", ss01: "3 6 9 de texto" })
+    .map(([t, l]) => `<label style="margin-right:16px"><input type="checkbox" value="${t}"> ${l}</label>`).join("");
+  const dset = () => root.setProperty("--dfeat", [...$("dfeats").querySelectorAll(":checked")].map(i => `"${i.value}"`).join() || "normal");
+  const drows = () => $("drows").replaceChildren(...[["Marlo", "Marlo"], ["Inter", "Inter"], ["Inter Display", "'Inter Display'"]]
+    .map(([n, f]) => wrap(make("span", n), make("div", $("dtext").textContent, "", f))));
+  $("dfeats").onchange = dset; $("dtext").oninput = drows;
+  dset(); drows();
   for (const [id, unit] of [["wght", ""], ["size", "px"]]) {
     const input = document.getElementById(id);
     const set = () => { root.setProperty("--" + id, input.value + unit); input.nextElementSibling.value = input.value; };

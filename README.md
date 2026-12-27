@@ -10,6 +10,7 @@ Família sem serifa para interfaces, com português completo, seis pesos, itáli
 | `fonts/web` | 2 variáveis em `.woff2`, só latim e símbolos | sites e sistemas |
 | `fonts/variable` | 2 variáveis completas, com coreano | Figma e programas de design |
 | `fonts/ttf` | 12 arquivos, um por peso e estilo | programas sem suporte a variáveis |
+| `fonts/display` | a família Marlo Sans Display, com as mesmas três pastas, sem coreano | títulos |
 
 Instale as variáveis ou os TTFs de cada peso, não os dois: eles têm o mesmo nome de família.
 
@@ -35,7 +36,27 @@ body { font-family: "Marlo Sans", system-ui, sans-serif; }
 .codigo { font-feature-settings: "ss02", "ss04", "zero"; }
 ```
 
-## Alternativas
+## Marlo Sans Display
+
+Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem espaços mais abertos e distingue melhor
+I, l e 1. Em relação a ela, a Display:
+
+- tem espaços de 5% a 8% mais justos e traço um pouco mais fino no Regular e no Medium
+- usa por padrão I sem serifas, "a" e "u" sem perninha, "f" e "t" mais curtos e 3, 6 e 9 alternativos
+- traz as formas de texto de volta em `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u) e `ss06` (f, t)
+
+```css
+@font-face {
+  font-family: "Marlo Sans Display";
+  src: url("MarloSansDisplay[wght].woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif; }
+```
+
+## Alternativas da Marlo Sans
 
 | Feature | O que muda |
 |---|---|
