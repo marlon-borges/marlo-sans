@@ -5,8 +5,6 @@
 Família sem serifa para interfaces, com português completo, seis pesos, itálicos e versão variável.
 É derivada da [Asta Sans](https://github.com/42dot/Asta-Sans), da 42dot, e não tem vínculo com ela.
 
-### [Teste a fonte no navegador](https://marlon-borges.github.io/marlo-sans/)
-
 ![Marlo Sans, uma sem serifa para interfaces e títulos](docs/images/cover.png)
 ![Letras, números, acentos, pontuação e símbolos](docs/images/glyphs.png)
 ![Marlo Sans ao lado da Marlo Sans Display, com os seis pesos](docs/images/cuts.png)
