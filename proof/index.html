@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Marlo Sans: teste</title>
+<style>
+  :root { --size: 72px; --wght: 400; --feat: normal; --style: normal; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #16181d; background: #fff; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 24px;
+    align-items: center; padding: 12px 24px; background: #f3f4f6; border-bottom: 1px solid #d5d8de; }
+  label { display: inline-flex; gap: 8px; align-items: center; }
+  output { min-width: 3ch; font-variant-numeric: tabular-nums; }
+  main { padding: 0 24px 64px; }
+  h2 { margin: 40px 0 8px; font-size: 14px; font-weight: 600; color: #565c69; }
+  .m { font-family: "Marlo"; font-weight: var(--wght); font-feature-settings: var(--feat); font-style: var(--style); }
+  .big { font-size: var(--size); line-height: 1.25; overflow-wrap: anywhere; }
+  [contenteditable] { outline-offset: 6px; }
+  .rows { display: grid; gap: 4px; }
+  .rows > div { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; }
+  .rows span, .cols h3 { font: 500 13px system-ui, sans-serif; color: #565c69; }
+  .options > div { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; font-size: 46px; line-height: 1.25; }
+  .options > div:nth-child(2n) { margin-bottom: 24px; }
+  .options span { font: 500 13px system-ui, sans-serif; color: #565c69; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px; }
+  .cols h3 { margin: 0; }
+  .over { display: flex; flex-wrap: wrap; gap: 0 .08em; }
+  .over > * { display: inline-grid; justify-items: center; align-items: baseline; isolation: isolate; }
+  .over > * > * { grid-area: 1 / 1; mix-blend-mode: multiply; }
+  .over .other { color: #ff5a52; font-weight: var(--wght); }
+  .over .m { color: #4a86ff; }
+  .chars { font-size: 44px; line-height: 1.45; letter-spacing: .12em; overflow-wrap: anywhere; }
+  .weights p { margin: 0; font-size: 40px; line-height: 1.35; }
+  .text { max-width: 65ch; }
+</style>
+<header>
+  <label>Peso <input id="wght" type="range" min="300" max="800" value="400"><output></output></label>
+  <label>Tamanho <input id="size" type="range" min="12" max="220" value="72"><output></output></label>
+  <label><input id="italic" type="checkbox"> Itálico</label>
+  <span id="feats"></span>
+</header>
+<main>
+  <h2>Clique e digite o que quiser</h2>
+  <div class="m big" id="free" contenteditable spellcheck="false">5º andar, Itaú Iguaçu Índice</div>
+
+  <h2>Reto e itálico</h2>
+  <div class="options" id="options"></div>
+
+  <h2>O mesmo texto nas outras fontes</h2>
+  <div class="rows big" id="rows"></div>
+
+  <h2><label>Letra sobre letra: azul é a Marlo, vermelho é a <select id="other"></select></label></h2>
+  <div class="over big" id="over"></div>
+
+  <h2>Texto pequeno lado a lado</h2>
+  <div class="cols" id="cols"></div>
+
+  <h2>Acentos do português</h2>
+  <div class="m chars">ÁÀÂÃÇÉÊÍÓÔÕÚÜ áàâãçéêíóôõúü ªº§°¡¿´¨¸</div>
+  <h2>Outros acentos incluídos</h2>
+  <div class="m chars">ÄÈËÌÎÏÑÒÖÙÛÝ äèëìîïñòöùûýÿ</div>
+
+  <h2>Todos os pesos</h2>
+  <div class="weights" id="weights"></div>
+
+  <h2>Texto corrido</h2>
+  <p class="m text" style="font-size:18px">Às três horas, a construção já não tinha água: o João pôs a mão no cano, você avisou o síndico e ninguém achou a solução. “Amanhã é impossível”, disse Inês. São 2.480 m² de área útil, à venda por R$ 1.350.000,00, com ótima iluminação, órgãos públicos próximos e estação a 300 m.</p>
+  <p class="m text" style="font-size:14px">Informações: Índice de Inflação, Área Íntima, Ipê, Itaim Bibi, Ação, Órgão, Úmido. Lingüiça, pingüim, à, às, àquela, avó, avô, põe, mãe, coração, exceção, pão, chão, fáceis, técnicos, últimos, vêm, têm, ídolo, saída, país.</p>
+</main>
+<script>
+  const FEATURES = { ss02: "I sem serifas", ss03: "a sem perninha", ss04: "l perna reta", zero: "0 cortado", ss01: "3 6 9" };
+  const dir = location.search.includes("rapido") ? "../build/" : "../fonts/variable/";
+  // Geist e Inter ficam fora do repositório: sem elas, a comparação usa a fonte do sistema
+  const face = (name, url, style = "normal") => new FontFace(name, `url("${url}?${Date.now()}")`, { weight: "300 800", style })
+    .load().then(f => document.fonts.add(f)).catch(() => name === "Marlo" ? alert("Não carregou: " + url) : console.warn(url));
+  face("Marlo", dir + "MarloSans[wght].ttf");
+  face("Marlo", dir + "MarloSans-Italic[wght].ttf", "italic");
+  const OTHERS = { Geist: "compare/Geist.woff2", Inter: "compare/Inter.woff2", Asta: "../sources/reference/AstaSans[wght].ttf" };
+  for (const [name, url] of Object.entries(OTHERS)) face(name, url);
+
+  const $ = id => document.getElementById(id);
+  const make = (tag, text, cls, family) => {
+    const el = document.createElement(tag);
+    el.textContent = text; el.className = cls || "";
+    if (family) { el.style.fontFamily = family; el.style.fontWeight = "var(--wght)"; }
+    return el;
+  };
+  const wrap = (...kids) => { const el = document.createElement("div"); el.append(...kids); return el; };
+  const all = ["Marlo", ...Object.keys(OTHERS)];
+  const compare = () => {
+    const text = $("free").textContent;
+    $("rows").replaceChildren(...all.map(f => wrap(make("span", f), make("div", text, f === "Marlo" ? "m" : "", f))));
+    $("over").replaceChildren(...[...text].filter(c => c.trim()).map(c =>
+      wrap(make("div", c, "other", $("other").value), make("div", c, "m"))));
+  };
+  $("other").append(...Object.keys(OTHERS).map(f => new Option(f)));
+  $("other").onchange = $("free").oninput = compare;
+  compare();
+  const sample = "Às três horas, a construção já não tinha água: o João avisou o síndico. São 2.480 m² de área útil, à venda por R$ 1.350.000,00, com ótima iluminação no 5º andar.";
+  const TEXTS = ["Medição do 5º andar, Itaú", "aãbcçdeéfghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789 R$ 98.360,00 m² Ø (c) &@?!", "Área: 35 m³; obs.: “ver ‘planta’…” • item · fim"];
+  $("options").append(...TEXTS.flatMap(text => ["reto", "itálico"].map((label, i) => {
+    const p = make("div", text, "m"); p.style.fontStyle = i ? "italic" : "normal";
+    return wrap(make("span", label), p); })));
+  $("cols").append(...all.map(f => { const p = make("p", sample, f === "Marlo" ? "m" : "", f); p.style.fontSize = "16px"; return wrap(make("h3", f), p); }));
+
+  const root = document.documentElement.style;
+  for (const [id, unit] of [["wght", ""], ["size", "px"]]) {
+    const input = document.getElementById(id);
+    const set = () => { root.setProperty("--" + id, input.value + unit); input.nextElementSibling.value = input.value; };
+    input.oninput = set; set();
+  }
+  document.getElementById("italic").onchange = e => root.setProperty("--style", e.target.checked ? "italic" : "normal");
+  const feats = document.getElementById("feats");
+  for (const [tag, label] of Object.entries(FEATURES))
+    feats.insertAdjacentHTML("beforeend", `<label style="margin-right:16px"><input type="checkbox" value="${tag}"> ${label}</label>`);
+  feats.onchange = () => root.setProperty("--feat",
+    [...feats.querySelectorAll(":checked")].map(i => `"${i.value}"`).join() || "normal");
+  document.getElementById("weights").innerHTML = Object.entries(
+    { Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800 })
+    .map(([n, w]) => `<p class="m" style="font-weight:${w}">${n} Ação Índice pública</p>`).join("");
+</script>
+</html>

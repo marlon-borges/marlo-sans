@@ -1,0 +1,664 @@
+"""Compila a Marlo Sans a partir das fontes originais da Asta Sans.
+
+python sources/build.py            família completa
+python sources/build.py --rapido   sem coreano, só as variáveis, em build/ (para desenhar e testar)
+"""
+import copy
+import math
+import subprocess
+import sys
+import unicodedata
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import ufoLib2
+from fontTools import subset
+from fontTools.designspaceLib import DesignSpaceDocument
+from fontTools.misc.transform import Transform
+from fontTools.otlLib.builder import buildStatTable
+from fontTools.pens.areaPen import AreaPen
+from fontTools.pens.reverseContourPen import ReverseContourPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont, newTable
+from fontTools.varLib.instancer import instantiateVariableFont
+from ufo2ft import compileVariableTTF
+from ufoLib2.objects import Anchor, Component
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "sources"
+MASTERS = SRC / "masters"
+WEIGHTS = {"Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 800}
+ITALIC = 9  # graus
+MEDIUM = 470  # escala interna: 470 é o antigo wght 540 (o Medium original era 450)
+
+ACCENTS = {"grave": "gravecomb", "acute": "acutecomb", "circumflex": "circumflexcomb",
+           "tilde": "tildecomb", "dieresis": "dieresiscomb", "cedilla": "cedillacomb"}
+COMPOSED = {
+    "grave": "AEIOUaeiou", "acute": "AEIOUYaeiouy", "circumflex": "AEIOUaeiou",
+    "tilde": "ANOano", "dieresis": "AEIOUaeiouy", "cedilla": "Cc",
+}
+COMBINING = {"grave": "\u0300", "acute": "\u0301", "circumflex": "\u0302",
+             "tilde": "\u0303", "dieresis": "\u0308", "cedilla": "\u0327"}
+
+
+# ---------- desenho ----------
+
+def new_glyph(font, name, width, char=None):
+    g = font.newGlyph(name)
+    g.width = width
+    if char:
+        g.unicode = ord(char)
+    return g
+
+
+def draw(font, target, source, t, contours=None):
+    """Copia os contornos de source em target; espelhar inverte a direção, então corrige."""
+    pen = target.getPen()
+    if t[0] * t[3] - t[1] * t[2] < 0:
+        pen = ReverseContourPen(pen)
+    pen = TransformPen(pen, t)
+    for i, c in enumerate(font[source]):
+        if contours is None or i in contours:
+            c.draw(pen)
+
+
+def round_points(glyph):
+    for c in glyph:
+        for p in c:
+            p.x, p.y = round(p.x), round(p.y)
+
+
+def polygon(glyph, *points):
+    pen = glyph.getPen()
+    pen.moveTo(points[0])
+    for pt in points[1:]:
+        pen.lineTo(pt)
+    pen.closePath()
+
+
+def outer(glyph):
+    """Contornos externos sempre no mesmo sentido; sem isso, onde dois se cruzam abre um buraco."""
+    contours = list(glyph)
+    glyph.clearContours()
+    for c in contours:
+        area = AreaPen()
+        c.draw(area)
+        c.draw(ReverseContourPen(glyph.getPen()) if area.value < 0 else glyph.getPen())
+
+
+def kern_like(font, name, base):
+    for group, members in font.groups.items():
+        if group.startswith("public.kern") and base in members and name not in members:
+            members.append(name)
+
+
+def anchors(glyph):
+    return {a.name: a for a in glyph.anchors}
+
+
+def stem(font):
+    b = font["l"].getBounds(font)
+    return b.xMax - b.xMin
+
+
+def between(font, light, heavy):
+    """Medida proporcional à haste do master (57 no Light, 134 no ExtraBold)."""
+    return light + (heavy - light) * (stem(font) - 57) / 77
+
+
+def add_accents(font):
+    """Agudo, crase, circunflexo e til: mesma distância da letra e mesma altura aproximada."""
+    v = lambda light, heavy: round(between(font, light, heavy))
+    x, y = 300, 573  # x da âncora, base do acento
+
+    def accent(name, char, draw_shape):
+        g = font[name] if name in font else new_glyph(font, name, 0, char)
+        g.clearContours()
+        draw_shape(g)
+        round_points(g)
+        outer(g)
+        g.anchors = [Anchor(name="_top", x=x, y=505), Anchor(name="top", x=x, y=690)]
+
+    left, foot, head, span, h = v(-27, -72), v(48, 108), v(66, 140), v(142, 216), v(124, 148)
+    acute = [(left, 0), (left + span - head, h), (left + span, h), (left + foot, 0)]
+    accent("acutecomb", COMBINING["acute"], lambda g: polygon(g, *[(x + px, y + py) for px, py in acute]))
+    accent("gravecomb", COMBINING["grave"], lambda g: polygon(g, *[(x - px, y + py) for px, py in acute]))
+
+    half, foot, tip, h = v(128, 176), v(54, 122), v(33, 74), v(128, 150)
+    notch = (half - foot) * h / (half - tip)  # lado de dentro paralelo ao de fora
+    accent("circumflexcomb", COMBINING["circumflex"], lambda g: polygon(
+        g, (x - half, y), (x - tip, y + h), (x + tip, y + h), (x + half, y),
+        (x + half - foot, y), (x, y + notch), (x - half + foot, y)))
+
+    # Til: pontas quase verticais com corte horizontal; as metades são simétricas pelo centro
+    w, h, t = v(300, 360), v(116, 146), v(44, 78)
+    e = t * 0.96  # largura da ponta
+    edge = [(-w / 2, -h / 2),
+            ((-w / 2, h * 0.12), (-w * 0.38, h / 2), (-w * 0.2, h / 2)),
+            ((-w * 0.02, h / 2), (w * 0.11, t - h / 2), (w * 0.2, t - h / 2)),
+            ((w * 0.2 + (w * 0.3 - e) * 0.62, t - h / 2), (w / 2 - e, t - h / 2 + (h - t) * 0.4), (w / 2 - e, h / 2))]
+
+    def tilde(g):
+        pen = g.getPen()
+        for i, sign in enumerate((1, -1)):
+            at = lambda pt: (x + sign * pt[0], y + h / 2 + sign * pt[1])
+            (pen.lineTo if i else pen.moveTo)(at(edge[0]))
+            for curve in edge[1:]:
+                pen.curveTo(*map(at, curve))
+        pen.closePath()
+    accent("tildecomb", COMBINING["tilde"], tilde)
+
+    # Trema com o pingo quadrado do i
+    dot = [p for p in font["i"][1]]
+    lo, hi = min(p.x for p in dot), max(p.x for p in dot)
+    step = (hi - lo + 82 - stem(font) * 0.2) / 2  # vão menor nos pesos fortes
+    top = anchors(font["i"])["top"].x
+    g = new_glyph(font, "dieresiscomb", 0, COMBINING["dieresis"])
+    for dx in (-step, step):
+        draw(font, g, "i", Transform(1, 0, 0, 1, round(dx + top - (lo + hi) / 2), 0), contours=[1])
+    g.anchors = [Anchor(name="_top", x=top, y=505), Anchor(name="top", x=top, y=690)]
+
+    # Cedilha: haste curta e gancho com cantos retos, como o "5" da fonte
+    s = stem(font)
+    v, h = round(28 + s * 0.38), round(34 + s * 0.2)  # espessura vertical / horizontal
+    x0, x1, right, left = -v // 2, -v // 2 + v, 62 + v // 2, -64 - v // 4
+    top, bot = -44, -212
+    mid, k = (top + bot) / 2, 0.6
+    g = new_glyph(font, "cedillacomb", 0, COMBINING["cedilla"])
+    pen = g.getPen()
+    pen.moveTo((x0, 6))
+    pen.lineTo((x0, top - h))
+    ci = right - v
+    pen.lineTo((x0 + v // 2, top - h))
+    pen.curveTo((ci - 10 + 6, top - h), (ci, mid + (top - h - mid) * k), (ci, mid))
+    pen.curveTo((ci, mid + (bot + h - mid) * k), (ci - 4, bot + h), (x0 + v // 2, bot + h))
+    pen.lineTo((left, bot + h))
+    pen.lineTo((left, bot))
+    pen.lineTo((x0 + v // 2, bot))
+    pen.curveTo((right - 24, bot), (right, mid + (bot - mid) * k), (right, mid))
+    pen.curveTo((right, mid + (top - mid) * k), (right - 24, top), (x1, top))
+    pen.lineTo((x1, 6))
+    pen.closePath()
+    round_points(g)
+    g.anchors = [Anchor(name="_bottom", x=0, y=0), Anchor(name="bottom", x=0, y=bot)]
+
+
+def compose(font, name, base, comb, char=None):
+    """Letra + acento encaixados pelas âncoras; alarga a letra se o acento vazar demais."""
+    side = "bottom" if comb == "cedillacomb" else "top"
+    b, m = anchors(font[base])[side], anchors(font[comb])["_" + side]
+    dx, dy = b.x - m.x, b.y - m.y
+    box = font[comb].getBounds(font)
+    if side == "top" and base[0].isupper():
+        dy = 768 - box.yMin  # todos os acentos à mesma distância da maiúscula
+    pad = max(0, round(-6 - (box.xMin + dx)), round(box.xMax + dx - font[base].width - 6))
+    g = new_glyph(font, name, font[base].width + 2 * pad, char)
+    g.components = [Component(base, Transform(1, 0, 0, 1, pad, 0)),
+                    Component(comb, Transform(1, 0, 0, 1, dx + pad, dy))]
+    kern_like(font, name, base)
+
+
+def add_portuguese(font, light, heavy):
+    add_accents(font)
+    for accent, letters in COMPOSED.items():
+        for ch in letters:
+            compose(font, ch + accent, "idotless" if ch == "i" else ch, ACCENTS[accent],
+                    unicodedata.normalize("NFC", ch + COMBINING[accent]))
+    # o í/ì/î/ï usa o kerning do i (o idotless não tem)
+    for group, members in font.groups.items():
+        if group.startswith("public.kern") and "i" in members:
+            members += [n for n in ("igrave", "iacute", "icircumflex", "idieresis") if n not in members]
+
+    grave = font["grave"]
+    g = new_glyph(font, "acute", grave.width, "´")
+    draw(font, g, "grave", Transform(-1, 0, 0, 1, grave.width, 0))
+    for name, comb, char, y in (("dieresis", "dieresiscomb", "¨", 0), ("cedilla", "cedillacomb", "¸", 0)):
+        b = font[comb].getBounds(font)
+        g = new_glyph(font, name, grave.width, char)
+        draw(font, g, comb, Transform(1, 0, 0, 1, round((grave.width - b.xMin - b.xMax) / 2), y))
+
+    for name, src, char in (("exclamdown", "exclam", "¡"), ("questiondown", "question", "¿")):
+        g = new_glyph(font, name, font[src].width, char)
+        draw(font, g, src, Transform(-1, 0, 0, -1, font[src].width, 505))
+
+    # ª º: reduz a letra e engorda na direção Light → ExtraBold para o traço não ficar fino
+    scale, s, sh = 0.66, stem(font), stem(heavy)
+    want = s * 0.6 + 20
+    mix = (want / scale - s) / (sh - stem(light))
+    for name, src, char in (("ordfeminine", "a", "ª"), ("ordmasculine", "o", "º")):
+        g = new_glyph(font, name, 0, char)
+        draw(font, g, src, Transform())
+        thin, bold = ([p for c in f[src] for p in c] for f in (light, heavy))
+        for p, a, q in zip((p for c in g for p in c), thin, bold, strict=True):
+            p.x, p.y = (p.x + (q.x - a.x) * mix) * scale, (p.y + (q.y - a.y) * mix) * scale
+        b = g.getBounds(font)
+        side = 34 - s * 0.08
+        for c in g:
+            for p in c:
+                p.x, p.y = p.x - b.xMin + side, p.y - b.yMax + 717
+        g.width = round(b.xMax - b.xMin + 2 * side)
+        round_points(g)
+
+    # §: dois "s" encaixados, mais leves e mais altos para não entupir;
+    # o arco de um cai sobre a espinha do outro
+    want = 22 + s * 0.52
+    mix = 0 if sh == s else (want - s) / (sh - s)
+    if sh == s:  # o próprio ExtraBold: afina a partir do Light
+        mix, bold = (s - want) / (s - stem(light)), [p for c in light["s"] for p in c]
+    else:
+        bold = [p for c in heavy["s"] for p in c]
+    g = new_glyph(font, "section", font["s"].width, "§")
+    draw(font, g, "s", Transform())
+    for p, q in zip((p for c in g for p in c), bold, strict=True):
+        p.x, p.y = p.x + (q.x - p.x) * mix, (p.y + (q.y - p.y) * mix) * 1.1
+    b = g.getBounds(font)
+    step = round((b.yMax - b.yMin) / 2 - want * 0.44)
+    upper = g[0]
+    for p in upper:
+        p.y += 717 - b.yMax
+    lower = copy.deepcopy(upper)
+    # cada ponta interna acompanha a largura do arco em que ela se esconde
+    for contour, moves in ((upper, {19: 34, 20: 34, 21: 7, 22: 7}), (lower, {39: 14, 0: 14, 1: 27, 2: 27})):
+        for i, ref in moves.items():
+            contour[i].x = contour[ref].x
+    lower.draw(TransformPen(g.getPen(), Transform(1, 0, 0, 1, 0, -step)))
+    round_points(g)
+
+
+def add_plain_i(font):
+    """ss02: I sem serifas, com a haste do próprio I e os espaços laterais do H."""
+    bar = font["I"][0]
+    xs = [p.x for p in bar]
+    side = font["H"].getBounds(font).xMin
+    g = new_glyph(font, "I.ss02", round(2 * side + max(xs) - min(xs)))
+    draw(font, g, "I", Transform(1, 0, 0, 1, side - min(xs), 0), contours=[0])
+    dx = g.width / 2 - anchors(font["I"])["top"].x
+    g.anchors = [Anchor(name=a.name, x=round(a.x + dx), y=a.y)
+                 for a in font["I"].anchors if a.name in ("top", "bottom")]
+    font.groups["public.kern1.KO_H"].append("I.ss02")
+    font.groups["public.kern2.KO_H"].append("I.ss02")
+    for accent in ("grave", "acute", "circumflex", "dieresis"):
+        compose(font, "I%s.ss02" % accent, "I.ss02", ACCENTS[accent])
+
+
+SUPERIORS = [f"{n}superior" for n in ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")] + ["degree"]
+
+
+def thicken_superiors(font, light, heavy):
+    """² ³, demais expoentes e ° um pouco mais cheios: soma 18% da diferença entre o Light e o ExtraBold."""
+    for name in SUPERIORS:
+        for contour, thin, bold in zip(font[name], light[name], heavy[name], strict=True):
+            for p, a, b in zip(contour, thin, bold, strict=True):
+                p.x, p.y = round(p.x + (b.x - a.x) * 0.18), round(p.y + (b.y - a.y) * 0.18)
+
+
+def lower_punctuation(font):
+    """A Asta alinha estes sinais ao coreano, mais alto; aqui seguem as letras latinas."""
+    names = {u: g.name for g in font for u in g.unicodes}
+    glyph = lambda char: font[names[ord(char)]]
+
+    def move(contours, dy):
+        for c in contours:
+            for p in c:
+                p.y += dy
+
+    def place(contour, bottom=None, top=None):
+        ys = [p.y for p in contour]
+        move([contour], bottom - min(ys) if top is None else top - max(ys))
+
+    x_height = font["x"].getBounds(font).yMax
+    for char, base in ((":", "."), (";", ",")):
+        low, high = sorted(glyph(char), key=lambda c: min(p.y for p in c))
+        place(low, bottom=glyph(base).getBounds(font).yMin)
+        place(high, top=x_height)
+    move(glyph("…"), -glyph("…").getBounds(font).yMin)
+    for char in "•·":
+        b = glyph(char).getBounds(font)
+        move(glyph(char), round(310 - (b.yMin + b.yMax) / 2))
+    cap = font["H"].getBounds(font).yMax
+    for char in "“”‘’\"'":
+        move(glyph(char), round(cap + 5 - glyph(char).getBounds(font).yMax))
+    # Na Asta as seis aspas são o mesmo desenho: aqui as que abrem são invertidas e as retas perdem a inclinação
+    for char in "“‘":
+        g, b = glyph(char), glyph(char).getBounds(font)
+        for c in g:
+            for p in c:
+                p.x, p.y = g.width - p.x, b.yMin + b.yMax - p.y
+    for char in "\"'":
+        for c in glyph(char):
+            rows = {y: [p.x for p in c if p.y == y] for y in {p.y for p in c}}
+            middle = sum(p.x for p in c) / len(c)
+            for p in c:
+                p.x = round(p.x - sum(rows[p.y]) / 2 + middle)
+
+
+def add_symbols(font):
+    v = lambda light, heavy: round(between(font, light, heavy))
+
+    def slashed(name, base, char, inset, over):
+        b = font[base].getBounds(font)
+        g = new_glyph(font, name, font[base].width, char)
+        draw(font, g, base, Transform())
+        t = v(46, 88) / 2
+        polygon(g, (b.xMin + inset - t, b.yMin - over), (b.xMin + inset + t, b.yMin - over),
+                (b.xMax - inset + t, b.yMax + over), (b.xMax - inset - t, b.yMax + over))
+        round_points(g)
+        kern_like(font, name, base)
+
+    slashed("Oslash", "O", "Ø", 48, 24)
+    slashed("oslash", "o", "ø", 42, 24)
+
+    # ⌀: círculo perfeito na altura dos números, com o risco passando dos dois lados
+    g = new_glyph(font, "diameter", 700, "\u2300")
+    pen, r, t = g.getPen(), 262, v(50, 104)
+    for radius, turn in ((r, 1), (r - t, -1)):
+        k = radius * 0.5523
+        at = lambda x, y: (350 + x, 354 + y * turn)
+        pen.moveTo(at(radius, 0))
+        pen.curveTo(at(radius, k), at(k, radius), at(0, radius))
+        pen.curveTo(at(-k, radius), at(-radius, k), at(-radius, 0))
+        pen.curveTo(at(-radius, -k), at(-k, -radius), at(0, -radius))
+        pen.curveTo(at(k, -radius), at(radius, -k), at(radius, 0))
+        pen.closePath()
+    d, h = 262, t * 0.35
+    polygon(g, (350 - d - h, 354 - d + h), (350 - d + h, 354 - d - h), (350 + d + h, 354 + d - h), (350 + d - h, 354 + d + h))
+    round_points(g)
+
+    g = new_glyph(font, "approxequal", font["asciitilde"].width, "≈")
+    for dy in (-v(84, 98), v(84, 98)):
+        draw(font, g, "asciitilde", Transform(1, 0, 0, 1, 0, dy))
+
+    u = font["u"][0]
+    x0, x1 = u[9].x, u[9].x + stem(font)
+    g = new_glyph(font, "mu", font["u"].width)
+    g.unicodes = [0xB5, 0x3BC]
+    draw(font, g, "u", Transform())
+    polygon(g, (x0, -202), (x1, -202), (x1, 200), (x0, 200))
+    kern_like(font, "mu", "u")
+
+    # Δ: os lados do A fechados por uma base da espessura da barra dele
+    legs, bar = font["A"]
+    t = max(p.y for p in bar) - min(p.y for p in bar)
+    top, tip = legs[0].y, (legs[0].x + legs[7].x) / 2
+    cut = lambda foot: foot + (tip - foot) * t / top
+    g = new_glyph(font, "Delta", font["A"].width)
+    g.unicodes = [0x394, 0x2206]
+    polygon(g, (legs[5].x, 0), (legs[2].x, 0), (legs[3].x, legs[3].y), (legs[4].x, legs[4].y))
+    polygon(g, (cut(legs[6].x), t), (tip, top), (cut(legs[1].x), t))
+    round_points(g)
+
+    # π: a barra do t sobre duas hastes do n
+    s, top = stem(font), font["n"][0][-2].y
+    t, w = font["t"][0][5].y - font["t"][0][8].y, v(570, 640)
+    g = new_glyph(font, "pi", w, "π")
+    polygon(g, (28, top - t), (w - 28, top - t), (w - 28, top), (28, top))
+    for x in (v(120, 96), w - v(120, 96) - s):
+        polygon(g, (x, 0), (x + s, 0), (x + s, top), (x, top))
+
+
+def alternate(font, base, tag, width=None):
+    g = new_glyph(font, f"{base}.{tag}", font[base].width if width is None else round(width))
+    kern_like(font, g.name, base)
+    return g
+
+
+def cut_leg(contour):
+    """Tira a perninha do "a": termina reto na haste, como o n."""
+    p = contour
+    right, left, ground, height = p[3].x, p[17].x, p[0].y, p[1].y
+    p[0].x = p[1].x = right
+    p[1].y = ground + (height - ground) * 0.4
+    p[27].x = p[28].x = left
+    for i, part in ((29, 0.7), (30, 0.35), (31, 0)):
+        p[i].x, p[i].y = left, ground + (p[28].y - ground) * part
+
+
+def add_alternates(font):
+    v = lambda light, heavy: round(between(font, light, heavy))
+    side = font["n"].width - font["n"].getBounds(font).xMax  # espaço à direita de uma haste reta
+
+    for base in ("a", "ordfeminine"):
+        g = alternate(font, base, "ss03")
+        draw(font, g, base, Transform())
+        leg = g[0][0].x - g[0][3].x
+        cut_leg(g[0])
+        g.width = round(g[0][3].x + side if base == "a" else g.width - leg * 0.6)
+        round_points(g)
+        g.anchors = copy.deepcopy(font[base].anchors)
+    for accent in ("grave", "acute", "circumflex", "tilde", "dieresis"):
+        compose(font, f"a{accent}.ss03", "a.ss03", ACCENTS[accent])
+        kern_like(font, f"a{accent}.ss03", "a")
+
+    # l com a perna do t
+    b, t = font["l"].getBounds(font), font["t"][0]
+    s, foot, gap = b.xMax - b.xMin, t[-3].y, font["t"].width - t[0].x
+    x, r = b.xMin, v(101, 135)
+    end = x + s + v(98, 92)
+    g = alternate(font, "l", "ss04", end + gap)
+    pen = g.getPen()
+    pen.moveTo((x, b.yMax))
+    pen.lineTo((x, r))
+    pen.curveTo((x, r * 0.24), (x + s * 0.55, 0), (x + s + 40, 0))
+    for pt in ((end, 0), (end, foot), (x + s, foot), (x + s, b.yMax)):
+        pen.lineTo(pt)
+    pen.closePath()
+    round_points(g)
+
+    for base in ("zero", "zero.tnum"):
+        ring = font[base][1]
+        xs, ys = [p.x for p in ring], [p.y for p in ring]
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        dx, dy, t = (max(xs) - cx) * 0.72 + s * 0.3, (max(ys) - cy) * 0.72 + s * 0.3, v(48, 88) / 2
+        g = alternate(font, base, "zero")
+        draw(font, g, base, Transform())
+        polygon(g, (cx - dx - t, cy - dy), (cx - dx + t, cy - dy), (cx + dx + t, cy + dy), (cx + dx - t, cy + dy))
+        round_points(g)
+
+
+A_FORMS = ["a", "agrave", "aacute", "acircumflex", "atilde", "adieresis", "ordfeminine"]
+ALTERNATES = {
+    "ss02": ("I sem serifas", ["I", "Igrave", "Iacute", "Icircumflex", "Idieresis"]),
+    "ss03": ("a sem perninha", A_FORMS),
+    "ss04": ("l com perna reta", ["l"]),
+    "zero": (None, ["zero", "zero.tnum"]),
+}
+# Trocas automáticas da Asta que alteram o que a pessoa digitou: "item (c)" virava "item ©"
+UNSAFE = ("hyphen hyphen by endash", "comma period by periodcentered",
+          "parenleft C parenright by copyright", "parenleft c parenright by copyright")
+
+
+def features(text):
+    old = "gravecomb hungarumlautcomb ringcomb tildecomb]"
+    assert old in text and all(f"sub {u};\n" in text for u in UNSAFE)
+    text = text.replace(old, old[:-1] + " acutecomb circumflexcomb dieresiscomb]")
+    for u in UNSAFE:
+        text = text.replace(f"sub {u};\n", "")
+    text = text.replace("feature ss01;\n", "feature ss01;\n" + "".join(f"feature {t};\n" for t in ALTERNATES), 1)
+    for tag, (label, glyphs) in ALTERNATES.items():
+        subs = "".join(f"sub {g} by {g}.{tag};\n" for g in glyphs)
+        if label:
+            subs = f'featureNames {{\n  name "{label}";\n}};\n' + subs
+        block = f"feature {tag} {{\n{subs}}} {tag};\n\n"
+        if tag == "zero":  # depois do tnum
+            text += "\n" + block
+        else:  # antes do liga, para "fl" não esconder o l alternativo
+            text = text.replace("feature liga {", block + "feature liga {", 1)
+    return text
+
+
+# ---------- itálico ----------
+
+def slant(font, angle):
+    """Inclina a fonte e devolve às curvas a espessura que a inclinação tira de uma diagonal e põe na outra."""
+    tan = math.tan(math.radians(angle))
+    shear = Transform(1, 0, tan, 1, -252 * tan, 0)  # gira em torno do meio da altura do x
+    back, weight = shear.inverse(), stem(font)
+    for glyph in font:
+        for contour in glyph:
+            upright = [(p.x, p.y) for p in contour]
+            for p in contour:
+                p.x, p.y = shear.transformPoint((p.x, p.y))
+            for i, p in enumerate(contour):
+                if p.type == "curve":
+                    even_out(contour, upright, i, weight, tan)
+        for c in glyph.components:
+            c.transformation = shear.transform(Transform(*c.transformation)).transform(back)
+        for a in glyph.anchors:
+            a.x, a.y = shear.transformPoint((a.x, a.y))
+        round_points(glyph)
+    font.info.italicAngle = -angle
+
+
+def even_out(contour, upright, i, weight, tan):
+    """Ajusta só o comprimento das alças da curva que termina em i: não cria quinas nem muda a contagem de pontos."""
+    p0, p1, p2, p3 = (contour[j] for j in (i - 3, i - 2, i - 1, i))
+    q0, q1, q2, q3 = (upright[j] for j in (i - 3, i - 2, i - 1, i))
+    dx, dy = q3[0] - q0[0] + q2[0] - q1[0], q3[1] - q0[1] + q2[1] - q1[1]  # direção no meio da curva
+    if not (dx or dy):
+        return
+    stretch = math.hypot(dx + dy * tan, dy) / math.hypot(dx, dy)
+    grow = weight / 2 * (1 - 1 / stretch)
+    nx, ny = dy, -(dx + dy * tan)  # a tinta fica à esquerda do contorno; a normal aponta para fora
+    size = math.hypot(nx, ny)
+    l1, l2 = math.hypot(p1.x - p0.x, p1.y - p0.y), math.hypot(p2.x - p3.x, p2.y - p3.y)
+    if not (l1 and l2 and size):
+        return
+    u1, u2 = ((p1.x - p0.x) / l1, (p1.y - p0.y) / l1), ((p2.x - p3.x) / l2, (p2.y - p3.y) / l2)
+    reach = 0.375 * ((u1[0] + u2[0]) * nx + (u1[1] + u2[1]) * ny) / size
+    if abs(reach) < 0.2:  # curva em S ou quase reta: mexer nas alças não engrossa nada
+        return
+    move = grow / reach
+    a, b = (max(-0.25 * l, min(0.25 * l, move)) for l in (l1, l2))
+    p1.x, p1.y = p1.x + u1[0] * a, p1.y + u1[1] * a
+    p2.x, p2.y = p2.x + u2[0] * b, p2.y + u2[1] * b
+
+
+# ---------- compilação ----------
+
+def convert():
+    if not MASTERS.exists():
+        print("convertendo as fontes originais (cerca de 1min30)...", flush=True)
+        subprocess.run([Path(sys.executable).parent / "glyphs2ufo", SRC / "AstaSans.glyphspackage",
+                        "-m", MASTERS], check=True, stderr=subprocess.DEVNULL)
+
+
+def load(quick, angle=0):
+    ds = DesignSpaceDocument.fromfile(SRC / "AstaSans.designspace")
+    axis = ds.axes[0]
+    axis.map = [(u, MEDIUM if u == 500 else d) for u, d in axis.map]
+    for i in ds.instances:
+        if i.styleName == "Medium":
+            i.location = {"Weight": MEDIUM}
+        if angle:
+            i.styleName = "Italic" if i.styleName == "Regular" else f"{i.styleName} Italic"
+            i.name = f"{i.familyName} {i.styleName}"
+    for s in ds.sources:
+        s.font = ufoLib2.Font.open(s.path, lazy=False)
+    light, heavy = ({n: copy.deepcopy(s.font[n]) for n in [*"alos", *SUPERIORS]}
+                    for s in (ds.sources[0], ds.sources[-1]))
+    for s in ds.sources:
+        font = s.font
+        if quick:
+            drop = [g.name for g in font if g.unicode and 0xAC00 <= g.unicode <= 0xD7A3]
+            for n in drop:
+                del font[n]
+            for members in font.groups.values():
+                members[:] = [m for m in members if m in font]
+            for pair in [p for p in font.kerning if any(m not in font and m not in font.groups for m in p)]:
+                del font.kerning[pair]
+        add_portuguese(font, light, heavy)
+        add_plain_i(font)
+        thicken_superiors(font, light, heavy)
+        lower_punctuation(font)
+        add_symbols(font)
+        add_alternates(font)
+        font.features.text = features(font.features.text)
+        font.info.openTypeOS2VendorID = "NONE"  # "42" é o identificador da 42dot
+        if angle:
+            slant(font, angle)
+            font.info.styleName = f"{s.styleName} Italic"
+            font.info.styleMapFamilyName = f"{s.familyName} {s.styleName}"
+            font.info.styleMapStyleName = "italic"
+        order = font.lib["public.glyphOrder"]
+        order += [g.name for g in font if g.name not in set(order)]
+    return ds
+
+
+def rename(font):
+    for r in font["name"].names:
+        text = r.toUnicode()
+        if r.nameID not in (0, 13, 14):  # copyright e licença ficam como estão
+            r.string = text.replace("Asta Sans", "Marlo Sans").replace("AstaSans", "MarloSans")
+    gasp = font["gasp"] = newTable("gasp")  # mesmo ajuste do post.py original
+    gasp.version, gasp.gaspRange = 1, {65535: 0x000A}
+
+
+def link_styles(font, italic):
+    """STAT: diz aos programas que o reto e o itálico são a mesma família."""
+    weights = [dict(value=w, name=n) for n, w in WEIGHTS.items()]
+    weights[1] |= dict(flags=2, linkedValue=700)
+    ital = dict(value=1, name="Italic") if italic else dict(value=0, name="Roman", flags=2, linkedValue=1)
+    buildStatTable(font, [dict(tag="wght", name="Weight", values=weights),
+                          dict(tag="ital", name="Italic", values=[ital])], macNames=False)
+
+
+def static(variable, weight, italic):
+    font = instantiateVariableFont(TTFont(variable), {"wght": WEIGHTS[weight]})
+    name, family = font["name"], "Marlo Sans"
+    ribbi, bold = weight in ("Regular", "Bold"), weight == "Bold"
+    style = " ".join(w for w in (weight if weight != "Regular" or not italic else "", "Italic" if italic else "") if w)
+    for nid in (16, 17, 25):
+        name.removeNames(nameID=nid)
+    file = f"MarloSans-{style.replace(' ', '')}"
+    values = {1: family if ribbi else f"{family} {weight}", 2: style if ribbi else "Italic" if italic else "Regular",
+              3: f"1.000;NONE;{file}", 4: f"{family} {style}", 6: file}
+    if not ribbi:
+        values |= {16: family, 17: style}
+    for nid, text in values.items():
+        name.setName(text, nid, 3, 1, 0x409)
+    os2 = font["OS/2"]
+    os2.usWeightClass = WEIGHTS[weight]
+    os2.fsSelection = os2.fsSelection & ~0x61 | (0x20 * bold) | (0x01 * italic) | (0x40 * (not bold and not italic))
+    font["head"].macStyle = bold | italic << 1
+    del font["STAT"]
+    font.save(ROOT / f"fonts/ttf/{file}.ttf")
+
+
+def web(variable):
+    """Só latim e símbolos: o coreano é quase todo o peso do arquivo."""
+    options = subset.Options(layout_features=["*"], flavor="woff2", name_IDs=["*"], notdef_outline=True)
+    font = TTFont(variable)
+    sub = subset.Subsetter(options)
+    sub.populate(unicodes=[c for c in font.getBestCmap() if c < 0x3000])
+    sub.subset(font)
+    out = ROOT / "fonts/web" / f"{Path(variable).stem}.woff2"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subset.save_font(font, out, options)
+
+
+def build(quick, italic):
+    font = compileVariableTTF(load(quick, ITALIC if italic else 0), removeOverlaps=False)
+    rename(font)
+    link_styles(font, italic)
+    out = ROOT / ("build" if quick else "fonts/variable") / f"MarloSans{'-Italic' if italic else ''}[wght].ttf"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    font.save(out)
+    return out
+
+
+def main():
+    quick = "--rapido" in sys.argv
+    convert()
+    with ProcessPoolExecutor(4) as pool:
+        fonts = list(pool.map(build, [quick] * 2, [False, True]))
+        if not quick:
+            (ROOT / "fonts/ttf").mkdir(parents=True, exist_ok=True)
+            jobs = [pool.submit(static, f, w, i) for i, f in enumerate(fonts) for w in WEIGHTS]
+            jobs += [pool.submit(web, f) for f in fonts]
+            for job in jobs:
+                job.result()
+    subprocess.run([sys.executable, SRC / "check.py", *fonts], check=True)
+
+
+if __name__ == "__main__":
+    main()
