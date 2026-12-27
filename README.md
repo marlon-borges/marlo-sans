@@ -51,8 +51,9 @@ For headlines from about 24 px. For smaller text use Marlo Sans, which has more 
 apart more clearly. Compared with it, Display:
 
 - is spaced 5% to 8% tighter, with slightly thinner strokes in Regular and Medium
-- defaults to an I without serifs, a and u without the tail, shorter f and t, and alternate 3, 6 and 9
-- brings the text forms back with `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u) and `ss06` (f, t)
+- defaults to an I without serifs, a and u without the tail, shorter f and t, alternate 3, 6 and 9, and round dots
+- brings the text forms back with `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u), `ss06` (f, t) and
+  `ss09` (square dots)
 
 ```css
 @font-face {
@@ -69,13 +70,22 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 
 | Feature | What changes |
 |---|---|
+| `liga` | joins `tt ff fi fl` and turns `->` `-->` `--->` `<-` `<->` `=>` `!=` into signs; on by default |
 | `ss01` | alternate 3, 6 and 9 |
 | `ss02` | capital I without serifs |
 | `ss03` | a without the tail |
 | `ss04` | l with a straight foot |
+| `ss07` | R with a curved leg |
+| `ss08` | G with a spur on the right |
+| `ss09` | round dots on i, j, the dieresis and punctuation |
+| `case` | raises `: - – — ( ) [ ] { } « » • · ¡ ¿ @`, arrows and math signs to the middle of capitals and figures: `10:30`, `(A-B)` |
 | `zero` | slashed zero |
 | `tnum` | fixed-width figures, for tables |
 | `frac` | fractions |
+
+`liga`, `ss04`, `ss07`, `ss08`, `case`, `zero`, `tnum` and `frac` work the same in Marlo Sans Display. In Figma, `liga` is the Ligatures
+switch in the type settings. On the web, turn it off with `font-variant-ligatures: none`; browsers also turn it off by
+themselves in text that has `letter-spacing`.
 
 ## What differs from Asta Sans
 

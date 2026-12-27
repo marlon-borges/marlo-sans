@@ -10,7 +10,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
 PT = "ÁÀÂÃÄÇÉÈÊËÍÌÎÏÑÓÒÔÕÖÚÙÛÜÝáàâãäçéèêëíìîïñóòôõöúùûüýÿªº°§«»“”‘’–—…€¡¿´¨¸ØøµμΔ∆π≈⌀"
-ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "zero": "0"}
+ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "ss07": "R", "ss08": "G", "ss09": "ij.:;!?…·¡¿÷¨äïÜ", "zero": "0"}
 DISPLAY = {"ss05": "uúùûü", "ss06": "ft"}
 REDRAWN = {0x300, 0x303, *map(ord, "⁰¹²³⁴⁵⁶⁷⁸⁹°:;…•·“”‘’\"'")}  # mudaram de desenho ou de altura
 
@@ -37,7 +37,7 @@ def gap(path, font, pair, weight):
     buf = hb.Buffer()
     buf.add_str(pair)
     buf.guess_segment_properties()
-    hb.shape(face, buf)
+    hb.shape(face, buf, {"liga": False})
     gs, edges = font.getGlyphSet(location={"wght": weight}), []
     for info, pick in zip(buf.glyph_infos, (max, min)):
         pen, rows = DecomposingRecordingPen(gs), {}
@@ -88,13 +88,13 @@ def check_upright(path, font, cmap):
 
 
 def check_display(path, font, text):
-    """A Display é mais justa que a Marlo de texto e não junta letras em ligaduras com o f antigo."""
+    """A Display é mais justa que a Marlo de texto."""
     line = "Medição do 5º andar, a construção já não tinha água e o João avisou"
     for weight, low, high in ((400, 0.91, 0.93), (700, 0.93, 0.95)):
         a, b = (sum(gs[f.getBestCmap()[ord(c)]].width for c in line)
                 for f, gs in ((f, f.getGlyphSet(location={"wght": weight})) for f in (font, text)))
         assert low <= a / b <= high, (path, weight, a / b, "aperto fora do previsto")
-    assert len(shape(path, "fi")) == 2 and max(font.getBestCmap()) < 0x3000
+    assert max(font.getBestCmap()) < 0x3000
     gs, ref = font.getGlyphSet(), text.getGlyphSet()  # Light: mesma espessura nas duas famílias
 
     def same(name, char):
@@ -121,7 +121,7 @@ def check_features(path, font, alternates):
             off, on = shape(path, c), shape(path, c, **{tag: True})
             assert len(on) == 1 and on != off and on[0].endswith("." + tag), (tag, c, off, on)
     gs = font.getGlyphSet()
-    for name in [n for n in font.getGlyphOrder() if "." in n and n.rpartition(".")[2] in alternates]:
+    for name in [n for n in font.getGlyphOrder() if "." in n and n.rpartition(".")[2] in set(alternates) - {"ss09"}]:
         ys, base = ([p[1] for p in points(gs, n)] for n in (name, name.rpartition(".")[0]))
         if name == "t.ss06":
             continue  # o t da Display é mais baixo de propósito
@@ -131,6 +131,24 @@ def check_features(path, font, alternates):
     assert shape(path, "fl", ss04=True) == ["f", "l.ss04"]
     for text in ("(c)", "(C)", "a--b", "2,.5"):
         assert len(shape(path, text)) == len(text), (text, "troca automática")
+    for text in ("tt", "ff", "fi", "fl", "ffi", "ffl", "->", "-->", "--->", "<-", "<--", "<---", "<->", "=>", "<=>", "!="):
+        assert len(shape(path, text)) == 1, (path, text, "não virou ligadura")
+        assert len(shape(path, text, liga=False)) == len(text), (path, text, "ligadura não desliga")
+    for weight in (300, 400, 800):
+        at = font.getGlyphSet(location={"wght": weight})
+        for pair, one in (("t_t", "t"), ("f_f", "f")):
+            assert at[pair].width < 2 * at[one].width - 10, (path, pair, weight, "não ficou mais junto")
+    cap = max(p[1] for p in points(gs, "H"))
+    for text in [*"-–—:()[]{}«»•·@→←↔⇒⇔+−×÷=≠<>", "->", "-->", "<->"]:
+        off, on = shape(path, text), shape(path, text, case=True)
+        assert len(on) == 1 and on[0].endswith(".case") and gs[on[0]].width == gs[off[0]].width, (path, text, off, on)
+        ys = [p[1] for p in points(gs, on[0])]
+        assert abs(min(ys) + max(ys) - cap) <= 2, (path, text, "fora do centro das maiúsculas")
+    display = "Display" in Path(path).name
+    for text, feats in (("i", {}), ("ä", {"ss03": True}), ("fi", {}), (":", {"case": True}), (".", {})):
+        square, dots = (points(gs, shape(path, text, **feats, ss09=on)[-1]) for on in (display, not display))
+        assert len(dots) >= len(square) + 4, (path, text, feats, "ponto não ficou redondo")
+    assert shape(path, "Aa1", case=True) == shape(path, "Aa1"), "case não pode mexer em letras"
     assert shape(path, "a\u0301") == shape(path, "á")
 
 

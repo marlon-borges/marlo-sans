@@ -50,8 +50,9 @@ Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem es
 I, l e 1. Em relação a ela, a Display:
 
 - tem espaços de 5% a 8% mais justos e traço um pouco mais fino no Regular e no Medium
-- usa por padrão I sem serifas, "a" e "u" sem perninha, "f" e "t" mais curtos e 3, 6 e 9 alternativos
-- traz as formas de texto de volta em `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u) e `ss06` (f, t)
+- usa por padrão I sem serifas, "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos e pontos redondos
+- traz as formas de texto de volta em `ss01` (3 6 9), `ss02` (I), `ss03` (a), `ss05` (u), `ss06` (f, t) e `ss09`
+  (pontos quadrados)
 
 ```css
 @font-face {
@@ -68,13 +69,22 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 
 | Feature | O que muda |
 |---|---|
+| `liga` | junta `tt ff fi fl` e transforma `->` `-->` `--->` `<-` `<->` `=>` `!=` em sinais; vem ligado |
 | `ss01` | 3, 6 e 9 alternativos |
 | `ss02` | I maiúsculo sem serifas |
 | `ss03` | "a" sem a perninha |
 | `ss04` | "l" com perna reta |
+| `ss07` | R com a perna curva |
+| `ss08` | G com haste na direita |
+| `ss09` | pontos redondos no i, no j, no trema e na pontuação |
+| `case` | sobe `: - – — ( ) [ ] { } « » • · ¡ ¿ @`, setas e sinais de conta para o meio das maiúsculas e dos números: `10:30`, `(A-B)` |
 | `zero` | zero cortado |
 | `tnum` | números de largura fixa, para tabelas |
 | `frac` | frações |
+
+`liga`, `ss04`, `ss07`, `ss08`, `case`, `zero`, `tnum` e `frac` funcionam igual na Marlo Sans Display. No Figma, `liga` é o botão
+Ligatures das opções de texto. Na web, desligue com `font-variant-ligatures: none`; os navegadores também desligam
+sozinhos em textos com `letter-spacing`.
 
 ## O que muda em relação à Asta Sans
 

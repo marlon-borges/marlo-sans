@@ -75,7 +75,7 @@
   <p class="m text" style="font-size:14px">Informações: Índice de Inflação, Área Íntima, Ipê, Itaim Bibi, Ação, Órgão, Úmido. Lingüiça, pingüim, à, às, àquela, avó, avô, põe, mãe, coração, exceção, pão, chão, fáceis, técnicos, últimos, vêm, têm, ídolo, saída, país.</p>
 </main>
 <script>
-  const FEATURES = { ss02: "I sem serifas", ss03: "a sem perninha", ss04: "l perna reta", zero: "0 cortado", ss01: "3 6 9" };
+  const FEATURES = { ss02: "I sem serifas", ss03: "a sem perninha", ss04: "l perna reta", ss07: "R curvo", ss08: "G com haste", ss09: "pontos redondos", case: "sinais p/ maiúsculas", zero: "0 cortado", ss01: "3 6 9" };
   const dir = location.search.includes("rapido") ? "../build/" : "../fonts/variable/";
   // Aspekta, Geist e Inter ficam fora do repositório: sem elas, a comparação usa a fonte do sistema
   const face = (name, url, style = "normal") => new FontFace(name, `url("${url}?${Date.now()}")`, { weight: "300 800", style })
@@ -115,7 +115,7 @@
   // Display: as letras novas são o padrão, e cada alternativa traz a da Marlo de texto
   face("Display", "../fonts/display/variable/MarloSansDisplay[wght].ttf");
   face("Display", "../fonts/display/variable/MarloSansDisplay-Italic[wght].ttf", "italic");
-  $("dfeats").innerHTML = Object.entries({ ss02: "I com serifas", ss03: "a com perninha", ss05: "u com perninha", ss06: "f e t de texto", ss01: "3 6 9 de texto" })
+  $("dfeats").innerHTML = Object.entries({ ss02: "I com serifas", ss03: "a com perninha", ss05: "u com perninha", ss06: "f e t de texto", ss07: "R curvo", ss08: "G com haste", ss09: "pontos quadrados", case: "sinais p/ maiúsculas", ss01: "3 6 9 de texto" })
     .map(([t, l]) => `<label style="margin-right:16px"><input type="checkbox" value="${t}"> ${l}</label>`).join("");
   const dset = () => root.setProperty("--dfeat", [...$("dfeats").querySelectorAll(":checked")].map(i => `"${i.value}"`).join() || "normal");
   const drows = () => $("drows").replaceChildren(...[["Marlo", "Marlo"], ["Inter", "Inter"], ["Inter Display", "'Inter Display'"]]

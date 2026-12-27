@@ -458,17 +458,179 @@ def add_alternates(font):
         polygon(g, (cx - dx - t, cy - dy), (cx - dx + t, cy - dy), (cx + dx + t, cy + dy), (cx + dx - t, cy + dy))
         round_points(g)
 
+    # R com a perna curva: sai da base da barriga e desce quase reta, em vez da diagonal
+    _, hole, body = font["R"]
+    s, high, low = hole[1].x - body[7].x, hole[0].y, body[0].y
+    out = body[3].x - v(12, 8)  # um pouco para dentro da barriga
+    foot, bend, inner = out + v(18, 14), v(188, 196), v(182, 150)
+    start, turn = out - v(178, 190), out - s - v(118, 70)
+    g = alternate(font, "R", "ss07", foot + v(58, 44))
+    draw(font, g, "R", Transform(), contours=[1, 2])
+    pen, k = ReverseContourPen(g.getPen()), 0.56  # mesmo sentido dos outros contornos
+    pen.moveTo((hole[1].x + 10, high))
+    pen.lineTo((start, high))
+    pen.curveTo((start + (out - start) * k, high), (out - 4, bend + (high - bend) * k), (out, bend))
+    pen.lineTo((foot, 0))
+    pen.lineTo((foot - s, 0))
+    pen.lineTo((out - s, inner))
+    pen.curveTo((out - s - 4, inner + (low - inner) * k), (turn + (out - s - turn) * k, low), (turn, low))
+    pen.lineTo((hole[1].x + 10, low))
+    pen.closePath()
+    round_points(g)
+    g.anchors = copy.deepcopy(font["R"].anchors)
+
+    # G com haste: a curva de baixo encosta numa haste que desce até a linha de base
+    p = font["G"][0]
+    right, s = p[25].x, stem(font)
+    left, join = right - s * v(82, 74) / 100, v(118, 150)
+    g = alternate(font, "G", "ss08", font["G"].width + v(26, 16))
+    pen = g.getPen()
+    at = lambda i: (p[i].x, p[i].y)
+    pen.moveTo(at(0))
+    for i in range(1, 23):
+        if p[i].type == "curve":
+            pen.curveTo(at(i - 2), at(i - 1), at(i))
+        elif p[i].type == "line":
+            pen.lineTo(at(i))
+    x, y = at(22)
+    pen.curveTo((x + (left - x) * 0.5, y), (left - (left - x) * 0.14, y + (join - y) * 0.42), (left, join))
+    for pt in ((left, 0), (right, 0), at(26), at(27), at(28)):
+        pen.lineTo(pt)
+    pen.closePath()
+    round_points(g)
+    g.anchors = copy.deepcopy(font["G"].anchors)
+
+
+def join(font, name, left, right, offset):
+    """Ligadura de duas letras (ou de uma ligadura com outra letra), a segunda deslocada por offset."""
+    first = copy.deepcopy(list(font[left]))
+    g = font[name] if name in font else new_glyph(font, name, 0)
+    g.clearContours()
+    g.clearComponents()
+    g.anchors = []
+    for c in first:
+        c.draw(g.getPen())
+    draw(font, g, right, Transform(1, 0, 0, 1, round(offset), 0))
+    g.width = round(offset + font[right].width)
+    return g
+
+
+def add_ligatures(font, display):
+    """tt com a barra emendada e setas digitadas; na Display, ff, fi e fl são refeitos com o f curto."""
+    bar = lambda name, contour, points: [font[name][contour][i].x for i in points]
+    t_left, t_right = bar("t", 0, (6, 1))
+    kern_like(font, join(font, "t_t", "t", "t", t_right - t_left - 2).name, "t")
+    if display:
+        f_left, f_right = bar("f", 1, (0, 1))
+        step = f_right - f_left - 2
+        join(font, "f_f", "f", "f", step)
+        for letter in "il":
+            offset = font["f"].width - between(font, 14, 8)
+            join(font, f"f{letter}", "f", letter, offset)
+            join(font, f"f_f_{letter}", "f_f", letter, step + offset)
+
+    # --> e ---> esticam só a haste da seta; <-> tem duas pontas e precisa de mais haste
+    for name, base, grow, moved in (("rightArrow.long", "rightArrow", 460, range(2, 9)),
+                                    ("rightArrow.longer", "rightArrow", 920, range(2, 9)),
+                                    ("leftArrow.long", "leftArrow", 460, (0, 1)),
+                                    ("leftArrow.longer", "leftArrow", 920, (0, 1)),
+                                    ("leftRightArrow.long", "leftRightArrow", 460, range(4, 11))):
+        g = new_glyph(font, name, font[base].width + grow)
+        draw(font, g, base, Transform())
+        for i in moved:
+            g[0][i].x += grow
+
+
+CASE = "-–—:()[]{}«»•·¡¿@→←↔⇒⇔+−×÷=≠<>"
+
+
+def add_case(font):
+    """case: os mesmos sinais, centrados na altura das maiúsculas e dos números; ¡ e ¿ sobem até a linha de base."""
+    names = {u: g.name for g in font for u in g.unicodes}
+    signs = [names[ord(c)] for c in CASE] + [g.name for g in font if ".long" in g.name]
+    cap = font["H"].getBounds(font).yMax
+    for name in signs:
+        b = font[name].getBounds(font)
+        up = -b.yMin if name in ("exclamdown", "questiondown") else (cap - b.yMin - b.yMax) / 2
+        flatten(font, name, alternate(font, name, "case"), Transform(1, 0, 0, 1, 0, round(up)))
+    copy_kerning(font, signs, "case")
+    return signs
+
+
+def flatten(font, name, target, t=Transform()):
+    pen = DecomposingRecordingPen(font)
+    font[name].draw(pen)
+    pen.replay(TransformPen(target.getPen(), t))
+
+
+def copy_kerning(font, names, tag):
+    """Repete nas variantes os pares de kerning que citam a letra pelo nome (os de grupo já valem)."""
+    names = set(names)
+    for pair, value in list(font.kerning.items()):
+        if names & set(pair):
+            font.kerning[tuple(f"{n}.{tag}" if n in names else n for n in pair)] = value
+
+
+DOTTED = "ij.:;!?…·‥‼⁇⁈⁉¡¿÷¨ÄËÏÖÜäëïöüÿ\u0308"
+
+
+def add_round_dots(font, display):
+    """ss09: pontos redondos. Na Display eles são o padrão e o ss09 traz os quadrados de volta."""
+    names = {u: g.name for g in font for u in g.unicodes}
+    bases = {names[ord(c)] for c in DOTTED if ord(c) in names} | {"fi", "f_f_i"}
+    # inclui as variantes (ä sem perninha, dois-pontos alto...), para o ss09 somar com as outras opções
+    dotted = [g.name for g in font if g.name in bases or g.name.partition(".")[0] in bases
+              and g.name.rpartition(".")[2] in ("ss02", "ss03", "ss05", "case")]
+    for name in dotted:
+        g = alternate(font, name, "ss09")
+        flatten(font, name, g)
+        g.anchors = copy.deepcopy(font[name].anchors)
+        contours, found = list(g), 0
+        g.clearContours()
+        for c in contours:
+            xs, ys = [p.x for p in c], [p.y for p in c]
+            w, h = max(xs) - min(xs), max(ys) - min(ys)
+            if len(c) != 4 or not 0.7 < w / h < 1.4:
+                c.draw(g.getPen())
+                continue
+            found += 1
+            x, y, r = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, (w + h) / 4 * 1.1  # o círculo parece menor que o quadrado
+            k, pen = r * 0.5523, g.getPen()
+            pen.moveTo((x + r, y))
+            pen.curveTo((x + r, y + k), (x + k, y + r), (x, y + r))
+            pen.curveTo((x - k, y + r), (x - r, y + k), (x - r, y))
+            pen.curveTo((x - r, y - k), (x - k, y - r), (x, y - r))
+            pen.curveTo((x + k, y - r), (x + r, y - k), (x + r, y))
+            pen.closePath()
+        assert found, (name, "sem ponto quadrado")
+        round_points(g)
+        if display:
+            font[name].contours, g.contours = g.contours, font[name].contours
+    copy_kerning(font, dotted, "ss09")
+    return dotted
+
 
 A_FORMS = ["a", "agrave", "aacute", "acircumflex", "atilde", "adieresis", "ordfeminine"]
 ALTERNATES = {
     "ss02": ("I sem serifas", ["I", "Igrave", "Iacute", "Icircumflex", "Idieresis"]),
     "ss03": ("a sem perninha", A_FORMS),
     "ss04": ("l com perna reta", ["l"]),
+    "ss07": ("R com perna curva", ["R"]),
+    "ss08": ("G com haste", ["G"]),
     "zero": (None, ["zero", "zero.tnum"]),
 }
 # Trocas automáticas da Asta que alteram o que a pessoa digitou: "item (c)" virava "item ©"
 UNSAFE = ("hyphen hyphen by endash", "comma period by periodcentered",
           "parenleft C parenright by copyright", "parenleft c parenright by copyright")
+
+# Tudo isto fica em liga, para um só botão (Ligatures, no Figma) ligar e desligar
+LIGATURES = """sub t t by t_t;
+sub hyphen hyphen greater by rightArrow.long;
+sub hyphen hyphen hyphen greater by rightArrow.longer;
+sub less hyphen hyphen by leftArrow.long;
+sub less hyphen hyphen hyphen by leftArrow.longer;
+sub less hyphen greater by leftRightArrow.long;
+"""
 
 
 def features(text, alternates):
@@ -477,13 +639,19 @@ def features(text, alternates):
     text = text.replace(old, old[:-1] + " acutecomb circumflexcomb dieresiscomb]")
     for u in UNSAFE:
         text = text.replace(f"sub {u};\n", "")
+    start, end = text.index("feature calt {"), text.index("} calt;") + len("} calt;")
+    arrows = [l for l in text[start:end].splitlines(True) if l.startswith("sub ") and "leftRightArrow" not in l]
+    text = (text[:start] + text[end:]).replace("feature calt;\n", "")
+    head = "feature liga {\n# automatic\nlookupflag IgnoreMarks;\n"
+    assert len(arrows) == 5 and head in text
+    text = text.replace(head, head + LIGATURES + "".join(arrows))
     text = text.replace("feature ss01;\n", "feature ss01;\n" + "".join(f"feature {t};\n" for t in alternates), 1)
     for tag, (label, glyphs) in alternates.items():
         subs = "".join(f"sub {g} by {g}.{tag};\n" for g in glyphs)
         if label:
             subs = f'featureNames {{\n  name "{label}";\n}};\n' + subs
         block = f"feature {tag} {{\n{subs}}} {tag};\n\n"
-        if tag == "zero":  # depois do tnum
+        if tag in ("zero", "case", "ss09"):  # depois do tnum e das ligaduras: "->" vira seta e a seta sobe
             text += "\n" + block
         else:  # antes do liga, para "fl" não esconder o l alternativo
             text = text.replace("feature liga {", block + "feature liga {", 1)
@@ -703,10 +871,13 @@ def load(quick, angle=0, display=False):
             add_display_forms(font)
             tighten(font)
             promote(font)
-            text = font.features.text.replace('name "Normal figure"', 'name "3 6 9 de texto"')
-            # as ligaduras fi, fl e ff usam o f de texto; o f curto não precisa delas
-            font.features.text = "".join(l for l in text.splitlines(True) if not l.startswith("sub f "))
-        font.features.text = features(font.features.text, ALTERNATES | (DISPLAY_ALTERNATES if display else {}))
+            font.features.text = font.features.text.replace('name "Normal figure"', 'name "3 6 9 de texto"')
+        add_ligatures(font, display)
+        raised = add_case(font)
+        dotted = add_round_dots(font, display)
+        font.features.text = features(font.features.text, ALTERNATES | (DISPLAY_ALTERNATES if display else {})
+                                      | {"case": (None, raised),
+                                         "ss09": ("pontos quadrados" if display else "pontos redondos", dotted)})
         font.info.openTypeOS2VendorID = "NONE"  # "42" é o identificador da 42dot
         if angle:
             slant(font, angle)

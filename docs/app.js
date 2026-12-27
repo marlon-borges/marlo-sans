@@ -80,7 +80,7 @@ $("#signup").addEventListener("submit", e => {
 });
 
 /* Features and glyphs */
-$$(".feats .switch").forEach(s => s.addEventListener("change", () => { const t = s.id.slice(2); $(`[data-f="${t}"]`).style.fontFeatureSettings = s.checked ? `"${t}"` : "normal"; }));
+$$(".feats .switch").forEach(s => s.addEventListener("change", () => { const t = s.id.slice(2); $(`[data-f="${t}"]`).style.fontFeatureSettings = `"${t}" ${+s.checked}`; }));
 $("#set").addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) return;
