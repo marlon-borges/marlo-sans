@@ -14,6 +14,8 @@ It is based on [Asta Sans](https://github.com/42dot/Asta-Sans) by 42dot and is n
 
 ## Files
 
+Download the zip from the [latest release](https://github.com/marlon-borges/marlo-sans/releases/latest), or use the folders below.
+
 | Folder | Contents | Use it for |
 |---|---|---|
 | `fonts/web` | 2 variable `.woff2` files, Latin and symbols only | websites and web apps |

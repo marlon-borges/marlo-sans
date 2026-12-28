@@ -13,6 +13,8 @@ Família sem serifa para interfaces, com português completo, seis pesos, itáli
 
 ## Arquivos
 
+Baixe o zip da [última release](https://github.com/marlon-borges/marlo-sans/releases/latest) ou use as pastas abaixo.
+
 | Pasta | Conteúdo | Uso |
 |---|---|---|
 | `fonts/web` | 2 variáveis em `.woff2`, só latim e símbolos | sites e sistemas |
