@@ -5,6 +5,7 @@ python sources/build.py --rapido   sem coreano, só as variáveis, em build/ (pa
 python sources/build.py --display  só a família Display
 """
 import copy
+import json
 import math
 import subprocess
 import sys
@@ -757,20 +758,82 @@ def promote(font):
 DIAGONALS = {"J", "V", "W", "X", "Y", "Yacute", "v", "w", "y", "yacute", "ydieresis", "z"}  # já quase encostam
 
 
-def tighten(font):
-    """Espaços de título: tira o mesmo de cada letra, metade de cada lado."""
-    cut = between(font, 38, 22)
+def bake(font, names):
+    """Troca componentes por contornos: assim cada glifo anda uma vez só quando os espaços mudam."""
     flat = {}
-    for g in font:  # sem componentes, cada glifo anda uma vez só
-        if g.components:
-            pen = DecomposingRecordingPen(font)
-            g.draw(pen)
-            flat[g.name] = pen
+    for name in names:
+        flat[name] = DecomposingRecordingPen(font)
+        font[name].draw(flat[name])
     for name, pen in flat.items():
         g = font[name]
         g.clearContours()
         g.clearComponents()
         pen.replay(g.getPen())
+
+
+# o 7 da Marlo tem a perna reta e avança mais que o da Geist; o acento do í passa da haste
+GEIST_EXTRA = [("A", "7", 100), ("L", "7", 100), ("í", "]", 15), ("î", "]", 15), ("ï", "]", 15)]
+
+
+def geist_spacing(font, master):
+    """Espaços laterais e kerning da Geist (sources/geist.json) nas letras, números e pontuação; o coreano não muda."""
+    data = json.loads((ROOT / "sources/geist.json").read_text())
+    scale = EM / data["upem"]  # os masters ainda estão em 1000
+    names = {chr(u): g.name for g in font for u in g.unicodes}
+    char = {names[c]: c for c in data["sides"] if c in names}
+    for g in font:  # as variantes seguem a letra de origem; o I serifado fica como está
+        base, _, tag = g.name.partition(".")
+        if tag in ("001", "ss03", "ss04", "ss07", "ss08", "zero") and base in char:
+            char.setdefault(g.name, char[base])
+    ends = {n: (c, c) for n, c in char.items()}
+    ends |= {n: ("f", n[-1]) for n in ("fi", "fl", "f_f", "f_f_i", "f_f_l")}
+
+    side = {}
+    for c in data["sides"]:
+        base = unicodedata.normalize("NFD", c)[0]  # o acento não muda o espaço da letra
+        if base in names and c in names:
+            g, box = font[names[base]], font[names[base]].getBounds(font)
+            left, right = data["sides"][base][master]
+            if c == "l":  # o l da Geist tem perna, o nosso é uma haste reta como a do d
+                right = data["sides"]["d"][master][1]
+            side[c] = (round(left * scale - box.xMin), round(right * scale - (g.width - box.xMax))) if box else (0, round((left + right) * scale) - g.width)
+
+    bake(font, [g.name for g in font if any(c.baseGlyph in ends for c in g.components)])
+    for name, (first, last) in ends.items():
+        g, left, right = font[name], side[first][0], side[last][1]
+        g.width += left + right
+        for item in [q for c in g for q in c] + list(g.anchors):
+            item.x += left
+
+    for group, members in font.groups.items():
+        if group.startswith("public.kern"):
+            members[:] = [m for m in members if m not in ends]
+    for a, b in list(font.kerning):
+        if a in ends and b in ends:
+            del font.kerning[a, b]
+    first_as = {n: "d" if last == "l" else last for n, (_, last) in ends.items()}
+    second_as = {n: "h" if first == "l" else first for n, (first, _) in ends.items()}
+    for side_number, classes, like in ((1, data["first"], first_as), (2, data["second"], second_as)):
+        for i, chars in enumerate(classes):
+            font.groups[f"public.kern{side_number}.G{i}"] = [n for n, c in like.items() if c in chars]
+    for group in [n for n, members in font.groups.items() if n.startswith("public.kern") and not members]:
+        del font.groups[group]
+    for pair in [p for p in font.kerning if any(m not in font and m not in font.groups for m in p)]:
+        del font.kerning[pair]
+    for i, j, *values in data["kerning"]:
+        pair = f"public.kern1.G{i}", f"public.kern2.G{j}"
+        if pair[0] in font.groups and pair[1] in font.groups:
+            font.kerning[pair] = round(values[master] * scale)
+    for a, b, extra in GEIST_EXTRA:
+        group = next(n for n, m in font.groups.items() if n.startswith("public.kern1") and names[a] in m)
+        value = next((v for (x, y), v in font.kerning.items() if x == group and names[b] in font.groups.get(y, [])), 0)
+        font.kerning[names[a] if a in "íîï" else group, names[b]] = value + extra
+
+
+def tighten(font):
+    """Espaços de título: tira o mesmo de cada letra, metade de cada lado."""
+    cut = between(font, 38, 22)
+    bake(font, [g.name for g in font if g.components])
     for g in font:
         code = g.unicode or 0
         if g.name in ("space", "uni00A0", "nbspace") or code in (0x20, 0xA0):
@@ -882,6 +945,8 @@ def load(quick, angle=0, display=False):
             tighten(font)
             promote(font)
             font.features.text = font.features.text.replace('name "Normal figure"', 'name "3 6 9 de texto"')
+        else:
+            geist_spacing(font, ds.sources.index(s))
         add_ligatures(font, display)
         raised = add_case(font)
         dotted = add_round_dots(font, display)

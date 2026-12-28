@@ -50,7 +50,7 @@ body { font-family: "Marlo Sans", system-ui, sans-serif; }
 For headlines from about 24 px. For smaller text use Marlo Sans, which has more open spacing and keeps words
 clearer. Compared with it, Display:
 
-- is spaced 5% to 8% tighter, with slightly thinner strokes in Regular and Medium
+- is spaced 3% to 6% tighter, with slightly thinner strokes in Regular and Medium
 - defaults to a and u without the tail, shorter f and t, alternate 3, 6 and 9, and round dots
 - brings the text forms back with `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t) and
   `ss09` (square dots)
@@ -95,6 +95,7 @@ themselves in text that has `letter-spacing`.
 - Medium has the stroke weight Asta has at 540
 - Redrawn combining tilde and grave; slightly heavier superscripts and `°`
 - `: ; … • ·` and quotes aligned to the Latin letters; opening, closing and straight quotes are now distinct
+- Marlo Sans takes its letter spacing and kerning from Geist (OFL); Display keeps its own
 - Everything is evenly 5% larger: 14 px in Marlo Sans matches 14 px in Geist
 - The figure 1 has less space on its right; in `tnum` it is unchanged
 - `(c)`, `--` and `,.` are no longer replaced automatically with other signs
@@ -122,4 +123,5 @@ quick build). The images above come from `sources/samples.sh`, which needs Googl
 
 ## License
 
-[SIL Open Font License 1.1](OFL.txt). Asta Sans is by 42dot, Chang Song, Jihyun Ha and Beumky Hong.
+[SIL Open Font License 1.1](OFL.txt). Asta Sans is by 42dot, Chang Song, Jihyun Ha and Beumky Hong. The spacing and
+kerning of Marlo Sans come from [Geist](https://github.com/vercel/geist-font), by the Geist Project Authors.

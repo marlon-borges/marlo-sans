@@ -1,5 +1,7 @@
 """Checagens da fonte compilada. Uso: python sources/check.py reta.ttf italica.ttf"""
+import json
 import sys
+import unicodedata
 from pathlib import Path
 
 import uharfbuzz as hb
@@ -9,6 +11,7 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
+GEIST = json.loads((ROOT / "sources/geist.json").read_text())
 PT = "ÁÀÂÃÄÇÉÈÊËÍÌÎÏÑÓÒÔÕÖÚÙÛÜÝáàâãäçéèêëíìîïñóòôõöúùûüýÿªº°§«»“”‘’–—…€¡¿´¨¸ØøµμΔ∆π≈⌀"
 ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "ss07": "R", "ss08": "G", "ss09": "ij.:;!?…·¡¿÷¨äïÜ", "zero": "0"}
 DISPLAY = {"ss05": "uúùûü", "ss06": "ft"}
@@ -70,10 +73,13 @@ def check_upright(path, font, cmap):
             if code not in cmap:
                 continue  # compilação rápida, sem coreano
             ga, gb = cmap[code], ocmap[code]
-            trim = 78 if chr(code) == "1" else 0
-            assert abs(a[ga].width - b[gb].width + trim) <= 1, (ours, chr(code), "largura")
+            moved = chr(code) in GEIST["sides"]  # espaços da Geist: o desenho é o mesmo, só andou para o lado
+            assert moved or abs(a[ga].width - b[gb].width) <= 1, (ours, chr(code), "largura")
             pa, pb = BoundsPen(a), BoundsPen(b)
             a[ga].draw(pa), b[gb].draw(pb)
+            if moved and pa.bounds:
+                dx = pb.bounds[0] - pa.bounds[0]
+                pa.bounds = (pa.bounds[0] + dx, pa.bounds[1], pa.bounds[2] + dx, pa.bounds[3])
             assert (pa.bounds is None) == (pb.bounds is None), chr(code)
             if pa.bounds:
                 assert max(abs(x - y) for x, y in zip(pa.bounds, pb.bounds)) <= 1.6, (ours, chr(code), pa.bounds, pb.bounds)
@@ -87,10 +93,35 @@ def check_upright(path, font, cmap):
     assert len({str(points(gs, cmap[ord(c)])) for c in "“”\""}) == 3, "aspas iguais"
 
 
+def check_geist(path, font):
+    """Cada par tem o mesmo espaço da Geist: lado da primeira letra + kerning + lado da segunda."""
+    face, cmap = hb.Font(hb.Face(hb.Blob.from_file_path(str(path)))), font.getBestCmap()
+    kern = {(a, b): v for i, j, *v in GEIST["kerning"] for a in GEIST["first"][i] for b in GEIST["second"][j]}
+    plain = [c for c in GEIST["sides"] if ord(c) in cmap and unicodedata.normalize("NFD", c) == c and not c.isspace() and c != "l"]
+    for weight, master in ((300, 0), (800, 2)):
+        face.set_variations({"wght": weight})
+        gs, box = font.getGlyphSet(location={"wght": weight}), {}
+        for c in plain:
+            pen = BoundsPen(gs)
+            gs[cmap[ord(c)]].draw(pen)
+            box[c] = pen.bounds
+        for a in plain:
+            for b in plain:
+                buf = hb.Buffer()
+                buf.add_str(a + b)
+                buf.guess_segment_properties()
+                hb.shape(face, buf, {"liga": False, "calt": False})
+                ours = buf.glyph_positions[0].x_advance - box[a][2] + box[b][0]
+                if a in "A\\L" and b == "7":
+                    continue  # exceção em GEIST_EXTRA
+                theirs = GEIST["sides"][a][master][1] + GEIST["sides"][b][master][0] + kern.get((a, b), (0, 0, 0))[master]
+                assert abs(ours - theirs * font["head"].unitsPerEm / GEIST["upem"]) <= 3, (weight, a + b, ours, theirs)
+
+
 def check_display(path, font, text):
     """A Display é mais justa que a Marlo de texto."""
     line = "Medição do 5º andar, a construção já não tinha água e o João avisou"
-    for weight, low, high in ((400, 0.91, 0.93), (700, 0.93, 0.95)):
+    for weight, low, high in ((400, 0.93, 0.95), (700, 0.96, 0.98)):
         a, b = (sum(gs[f.getBestCmap()[ord(c)]].width for c in line)
                 for f, gs in ((f, f.getGlyphSet(location={"wght": weight})) for f in (font, text)))
         assert low <= a / b <= high, (path, weight, a / b, "aperto fora do previsto")
@@ -168,6 +199,7 @@ def main(upright, italic):
             check_display(path, font, TTFont(ROOT / "fonts/variable" / Path(path).name.replace("Display", "")))
     else:
         check_upright(upright, a, a.getBestCmap())
+        check_geist(upright, a)
     assert {g: m[0] for g, m in a["hmtx"].metrics.items()} == {g: m[0] for g, m in b["hmtx"].metrics.items()}, "larguras do itálico"
     assert b["post"].italicAngle == -9 and b["head"].macStyle & 2 and b["OS/2"].fsSelection & 1
     print("ok:", upright, italic, sep="\n  ")

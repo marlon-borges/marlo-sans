@@ -49,7 +49,7 @@ body { font-family: "Marlo Sans", system-ui, sans-serif; }
 Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem espaços mais abertos e separa melhor
 as palavras. Em relação a ela, a Display:
 
-- tem espaços de 5% a 8% mais justos e traço um pouco mais fino no Regular e no Medium
+- tem espaços de 3% a 6% mais justos e traço um pouco mais fino no Regular e no Medium
 - usa por padrão "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos e pontos redondos
 - traz as formas de texto de volta em `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t) e `ss09`
   (pontos quadrados)
@@ -94,6 +94,7 @@ sozinhos em textos com `letter-spacing`.
 - Medium com a espessura que a Asta tem no peso 540
 - Til e crase combinantes redesenhados; expoentes e `°` um pouco mais cheios
 - `: ; … • ·` e aspas alinhados às letras latinas; aspas de abrir, de fechar e retas agora são diferentes
+- A Marlo Sans usa os espaços e o kerning da Geist (OFL); a Display tem os dela
 - Tudo 5% maior por igual: 14 px na Marlo Sans equivalem a 14 px na Geist
 - Número 1 com menos espaço à direita; em `tnum` ele não muda
 - `(c)`, `--` e `,.` não são mais trocados automaticamente por outros sinais
@@ -121,4 +122,5 @@ mostra a compilação rápida). As imagens acima são geradas por `sources/sampl
 
 ## Licença
 
-[SIL Open Font License 1.1](OFL.txt). A Asta Sans é de 42dot, Chang Song, Jihyun Ha e Beumky Hong.
+[SIL Open Font License 1.1](OFL.txt). A Asta Sans é de 42dot, Chang Song, Jihyun Ha e Beumky Hong. Os espaços e o
+kerning da Marlo Sans vêm da [Geist](https://github.com/vercel/geist-font), dos autores do projeto Geist.
