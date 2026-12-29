@@ -470,6 +470,28 @@ def add_alternates(font):
         polygon(g, (cx - dx - t, cy - dy), (cx - dx + t, cy - dy), (cx + dx + t, cy + dy), (cx + dx - t, cy + dy))
         round_points(g)
 
+    # 1 com a bandeira curva: sai reta da esquerda e sobe até o topo, em vez da diagonal
+    for base in ("one", "one.tnum"):
+        p = font[base][0]
+        right, top, inner = p[0].x, p[1].y, p[6].x
+        left = inner - v(136, 134)  # mais curta que a bandeira do 1 padrão
+        spare = left - p[3].x
+        s, flag, thick = right - inner, v(578, 588), v(54, 112)
+        tip, low, rise = inner + s * 0.1, flag - thick, v(26, 34)
+        g = alternate(font, base, "ss10", font[base].width - (spare if base == "one" else 0))
+        pen = g.getPen()
+        pen.moveTo((right, 0))
+        pen.lineTo((right, top))
+        pen.lineTo((tip, top))
+        pen.curveTo((tip, top - (top - flag) * 0.62), (left + (tip - left) * 0.6, flag), (left, flag))
+        pen.lineTo((left, low))
+        pen.curveTo((left + (inner - left) * 0.45, low), (inner - (inner - left) * 0.2, low + rise * 0.35), (inner, low + rise))
+        pen.lineTo((inner, 0))
+        pen.closePath()
+        for point in g[0]:  # o proporcional estreita junto; o tabular mantém a largura e recentra
+            point.x -= spare if base == "one" else spare / 2
+        round_points(g)
+
     # R com a perna curva: sai da base da barriga e desce quase reta, em vez da diagonal
     _, hole, body = font["R"]
     s, high, low = hole[1].x - body[7].x, hole[0].y, body[0].y
@@ -629,6 +651,7 @@ ALTERNATES = {
     "ss04": ("l com perna reta", ["l"]),
     "ss07": ("R com perna curva", ["R"]),
     "ss08": ("G com haste", ["G"]),
+    "ss10": ("1 com bandeira curva", ["one", "one.tnum"]),
     "zero": (None, ["zero", "zero.tnum"]),
 }
 # Trocas automáticas da Asta que alteram o que a pessoa digitou: "item (c)" virava "item ©"
@@ -663,7 +686,7 @@ def features(text, alternates):
         if label:
             subs = f'featureNames {{\n  name "{label}";\n}};\n' + subs
         block = f"feature {tag} {{\n{subs}}} {tag};\n\n"
-        if tag in ("zero", "case", "ss09"):  # depois do tnum e das ligaduras: "->" vira seta e a seta sobe
+        if tag in ("zero", "case", "ss09", "ss10"):  # depois do tnum e das ligaduras: "->" vira seta e a seta sobe
             text += "\n" + block
         else:  # antes do liga, para "fl" não esconder o l alternativo
             text = text.replace("feature liga {", block + "feature liga {", 1)
@@ -677,6 +700,7 @@ DISPLAY_ALTERNATES = {
     "ss03": ("a com perninha", A_FORMS),
     "ss05": ("u com perninha", ["u", "ugrave", "uacute", "ucircumflex", "udieresis"]),
     "ss06": ("f e t de texto", ["f", "t"]),
+    "ss10": ("1 com bandeira reta", ["one", "one.tnum"]),
 }
 
 
@@ -745,7 +769,7 @@ def promote(font):
 
     for first in "LZ":
         for second in A_FORMS[:-1]:
-            loosen(first, second, 22)
+            loosen(first, second, 40 if first == "L" else 22)
     loosen("parenleft", "j", 24)
     for first in "BCDGOS":
         loosen(first, "J", 14)
@@ -753,6 +777,48 @@ def promote(font):
     for digit, comma, period in (("zero", -60, 0), ("eight", -50, 0), ("nine", -45, -20), ("nine.001", -95, -45),
                                  ("seven", -100, -70)):
         font.kerning[digit, "comma"], font.kerning[digit, "period"] = comma, period
+
+    # o u sem perninha é redondo embaixo e pede menos espaço que uma haste reta; o braço do r encostava na letra seguinte
+    for name in DISPLAY_ALTERNATES["ss05"][1]:
+        g = font[name]
+        g.width -= 26
+        for item in [q for c in g for q in c] + list(g.anchors):
+            item.x -= 14
+    # peso forte pede título mais fechado: aperta entre hastes retas, onde sobra, e deixa as curvas como estão
+    v = lambda light, heavy: round(between(font, light, heavy))
+    side = v(0, 9)
+    for g in font:
+        base, _, tag = g.name.partition(".")
+        code = font[base].unicode if base in font else None
+        if not code or tag not in ("", "ss07", "ss09"):
+            continue
+        letter = unicodedata.normalize("NFD", chr(code))[0]
+        if letter in "BDEFHIKLMNPRbhiklmnpr":
+            g.width -= side
+            for item in [q for c in g for q in c] + list(g.anchors):
+                item.x -= side
+        if letter in "HIJMNadghilmnq":
+            g.width -= side
+    for name in ("space", "uni00A0", "nbspace"):
+        if name in font:
+            font[name].width -= v(0, 17)
+
+    # r, f e t terminam em braço: recebem de volta o que a haste seguinte perdeu, menos antes de curva e ponto
+    font["r"].width += 18 + side
+    font["f"].width += side
+    font["t"].width += side
+    group = lambda i, name: next(g for g, m in font.groups.items() if g.startswith(f"public.kern{i}") and name in m)
+    for first, names, extra in (
+            ("r", "acego", -10 - side), ("r", ("period", "comma"), -18 - side), ("r", "u", 10 - side),
+            ("f", "acego", -side), ("f", "u", 24 - side), ("t", "aceo", -side), ("t", "u", 16 - side // 2),
+            ("L", "ceou", 18), ("T", ("period", "comma"), -38)):
+        for name in names:
+            pair = group(1, first), group(2, name)
+            font.kerning[pair] = font.kerning.get(pair, 0) + extra
+    # o ponto de milhar boiava antes do 1, e 11 abria nos pesos leves
+    loosen("period", "one", -60)
+    loosen("comma", "one", -50)
+    loosen("one", "one", -v(28, 0))
 
 
 DIAGONALS = {"J", "V", "W", "X", "Y", "Yacute", "v", "w", "y", "yacute", "ydieresis", "z"}  # já quase encostam
@@ -783,7 +849,7 @@ def geist_spacing(font, master):
     char = {names[c]: c for c in data["sides"] if c in names}
     for g in font:  # as variantes seguem a letra de origem; o I serifado fica como está
         base, _, tag = g.name.partition(".")
-        if tag in ("001", "ss03", "ss04", "ss07", "ss08", "zero") and base in char:
+        if tag in ("001", "ss03", "ss04", "ss07", "ss08", "ss10", "zero") and base in char:
             char.setdefault(g.name, char[base])
     ends = {n: (c, c) for n, c in char.items()}
     ends |= {n: ("f", n[-1]) for n in ("fi", "fl", "f_f", "f_f_i", "f_f_l")}

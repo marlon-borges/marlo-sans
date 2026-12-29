@@ -52,9 +52,9 @@ Para títulos a partir de uns 24 px. Em texto menor use a Marlo Sans, que tem es
 as palavras. Em relação a ela, a Display:
 
 - tem espaços de 3% a 6% mais justos e traço um pouco mais fino no Regular e no Medium
-- usa por padrão "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos e pontos redondos
-- traz as formas de texto de volta em `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t) e `ss09`
-  (pontos quadrados)
+- usa por padrão "a" e "u" sem perninha, "f" e "t" mais curtos, 3, 6 e 9 alternativos, 1 curvo e pontos redondos
+- traz as formas de texto de volta em `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t), `ss09`
+  (pontos quadrados) e `ss10` (1 reto)
 
 ```css
 @font-face {
@@ -79,6 +79,7 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 | `ss07` | R com a perna curva |
 | `ss08` | G com haste na direita |
 | `ss09` | pontos redondos no i, no j, no trema e na pontuação |
+| `ss10` | 1 com a bandeira curva |
 | `case` | sobe `: - – — ( ) [ ] { } « » • · ¡ ¿ @`, setas e sinais de conta para o meio das maiúsculas e dos números: `10:30`, `(A-B)` |
 | `zero` | zero cortado |
 | `tnum` | números de largura fixa, para tabelas |

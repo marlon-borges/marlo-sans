@@ -31,7 +31,7 @@ h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; 
 #features { background: var(--paper); padding: 44px 64px; }
 #features h2 { font-size: 60px; margin-bottom: 20px; }
 #features table { font: 500 36px/1 var(--text); }
-#features td { padding: 7px 0; border-top: 1.5px solid var(--ink); } #features tr { border: 0; } #features tr:hover { background: none; }
+#features td { padding: 5px 0; border-top: 1.5px solid var(--ink); } #features tr { border: 0; } #features tr:hover { background: none; }
 #features td:first-child { font-size: 24px; width: 120px; } #features td:nth-child(2) { font-size: 24px; font-weight: 400; width: 390px; }
 #features td:nth-child(3) { width: 510px; color: color-mix(in srgb, var(--ink) 45%, var(--paper)); } #features td:last-child { color: var(--ink); }
 
@@ -61,7 +61,7 @@ h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; 
 <div class="card type"><h4>Titles and descriptions</h4><p class="lead">A lead paragraph introduces the page in one calm sentence.</p><div class="row wrap-r" style="margin-top:18px"><button class="btn primary">Save</button><button class="btn dark-b">Continue</button><button class="btn outline">Outline</button></div><div class="row" style="margin-top:18px"><span class="badge p">Approved</span><span class="badge s">Draft</span><span class="badge o">Archived</span><span class="badge d">Overdue</span></div></div></div>
 </div></section>
 <script>
-const F = [["liga","Ligatures, on by default","attitude, office --&gt;"],["ss01","Curved 3, 6 and 9","36 m², 9ª etapa"],["ss02","I with serifs","Itaú, Índice, II"],["ss03","a without the tail","andar, São, praça"],["ss04","l with a straight foot","local, plural, Il1"],["ss07","R with a curved leg","Rua R, REFORMA"],["ss08","G with a spur","Gesso, GARAGEM"],["ss09","Round dots","Projeto fino, já!"],["case","Signs centred on capitals","10:30 (A-B) [H]"],["zero","Slashed zero","CEP 01000-200"],["tnum","Tabular figures","1.111,10"],["frac","Fractions","1/2 e 3/4"]];
+const F = [["liga","Ligatures, on by default","attitude, office --&gt;"],["ss01","Curved 3, 6 and 9","36 m², 9ª etapa"],["ss02","I with serifs","Itaú, Índice, II"],["ss03","a without the tail","andar, São, praça"],["ss04","l with a straight foot","local, plural, Il1"],["ss07","R with a curved leg","Rua R, REFORMA"],["ss08","G with a spur","Gesso, GARAGEM"],["ss09","Round dots","Projeto fino, já!"],["ss10","1 with a curved flag","11º andar, R$ 1.110"],["case","Signs centred on capitals","10:30 (A-B) [H]"],["zero","Slashed zero","CEP 01000-200"],["tnum","Tabular figures","1.111,10"],["frac","Fractions","1/2 e 3/4"]];
 document.getElementById("ft").innerHTML = F.map(([t, d, s]) => `<tr><td>${t}</td><td>${d}</td><td style='font-feature-settings:"${t}" 0'>${s}</td><td style='font-feature-settings:"${t}"'>${s}</td></tr>`).join("");
 document.getElementById("bars").innerHTML = [42,58,36,64,71,49,82,90,66,88,77,100].map((h, i) => `<li><i style="height:${h}%"></i><span>${"DJFMAMJJASON"[i]}</span></li>`).join("");
 </script></body></html>

@@ -53,9 +53,9 @@ For headlines from about 24 px. For smaller text use Marlo Sans, which has more 
 clearer. Compared with it, Display:
 
 - is spaced 3% to 6% tighter, with slightly thinner strokes in Regular and Medium
-- defaults to a and u without the tail, shorter f and t, alternate 3, 6 and 9, and round dots
-- brings the text forms back with `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t) and
-  `ss09` (square dots)
+- defaults to a and u without the tail, shorter f and t, alternate 3, 6 and 9, the curved 1, and round dots
+- brings the text forms back with `ss01` (3 6 9), `ss03` (a), `ss05` (u), `ss06` (f, t),
+  `ss09` (square dots) and `ss10` (straight 1)
 
 ```css
 @font-face {
@@ -80,6 +80,7 @@ h1, h2 { font-family: "Marlo Sans Display", "Marlo Sans", system-ui, sans-serif;
 | `ss07` | R with a curved leg |
 | `ss08` | G with a spur on the right |
 | `ss09` | round dots on i, j, the dieresis and punctuation |
+| `ss10` | figure 1 with a curved flag |
 | `case` | raises `: - – — ( ) [ ] { } « » • · ¡ ¿ @`, arrows and math signs to the middle of capitals and figures: `10:30`, `(A-B)` |
 | `zero` | slashed zero |
 | `tnum` | fixed-width figures, for tables |

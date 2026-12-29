@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 GEIST = json.loads((ROOT / "sources/geist.json").read_text())
 PT = "ÁÀÂÃÄÇÉÈÊËÍÌÎÏÑÓÒÔÕÖÚÙÛÜÝáàâãäçéèêëíìîïñóòôõöúùûüýÿªº°§«»“”‘’–—…€¡¿´¨¸ØøµμΔ∆π≈⌀"
-ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "ss07": "R", "ss08": "G", "ss09": "ij.:;!?…·¡¿÷¨äïÜ", "zero": "0"}
+ALTERNATES = {"ss02": "IÍÌÎÏ", "ss03": "aáàâãäª", "ss04": "l", "ss07": "R", "ss08": "G", "ss09": "ij.:;!?…·¡¿÷¨äïÜ", "ss10": "1", "zero": "0"}
 DISPLAY = {"ss05": "uúùûü", "ss06": "ft"}
 REDRAWN = {ord("I"), 0x300, 0x303, *map(ord, "⁰¹²³⁴⁵⁶⁷⁸⁹°:;…•·“”‘’\"'")}  # mudaram de desenho ou de altura
 
@@ -121,7 +121,7 @@ def check_geist(path, font):
 def check_display(path, font, text):
     """A Display é mais justa que a Marlo de texto."""
     line = "Medição do 5º andar, a construção já não tinha água e o João avisou"
-    for weight, low, high in ((400, 0.93, 0.95), (700, 0.96, 0.98)):
+    for weight, low, high in ((400, 0.93, 0.95), (700, 0.945, 0.965)):
         a, b = (sum(gs[f.getBestCmap()[ord(c)]].width for c in line)
                 for f, gs in ((f, f.getGlyphSet(location={"wght": weight})) for f in (font, text)))
         assert low <= a / b <= high, (path, weight, a / b, "aperto fora do previsto")
@@ -133,7 +133,7 @@ def check_display(path, font, text):
         dx = a[0][0] - b[0][0]
         return len(a) == len(b) and all(abs(p[0] - q[0] - dx) <= 1 and abs(p[1] - q[1]) <= 1 for p, q in zip(a, b))
 
-    for tag, chars in {"ss01": "369", "ss03": "aãª", "ss05": "uú", "ss06": "ft"}.items():
+    for tag, chars in {"ss01": "369", "ss03": "aãª", "ss05": "uú", "ss06": "ft", "ss10": "1"}.items():
         for c in chars:
             assert same(shape(path, c, **{tag: True})[0], c), (path, c, tag, "não é a forma de texto")
             assert not same(shape(path, c)[0], c), (path, c, "o padrão deveria ser a forma nova")
@@ -159,6 +159,7 @@ def check_features(path, font, alternates):
         assert abs(min(ys) - min(base)) <= 1 and abs(max(ys) - max(base)) <= 1, (name, "altura diferente da letra original")
     assert len({gs[n].width for n in shape(path, "0123456789", tnum=True)}) == 1, "números tabulares desiguais"
     assert shape(path, "0", zero=True, tnum=True) == ["zero.tnum.zero"]
+    assert shape(path, "1", ss10=True, tnum=True) == ["one.tnum.ss10"]
     assert shape(path, "fl", ss04=True) == ["f", "l.ss04"]
     for c in "IÍ":
         plain, serif = (max(p[0] for p in q) - min(p[0] for p in q) for q in
